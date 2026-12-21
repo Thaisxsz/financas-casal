@@ -291,7 +291,7 @@ const Sync = {
   schedule(ms = 1000) { clearTimeout(this.timer); this.timer = setTimeout(() => this.run(), ms); },
   async rpc(fn, body) {
     const c = this.cfg();
-    const r = await fetch(`${c.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: c.key, Authorization: `Bearer ${c.key}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    const r = await fetch(`${c.url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: { apikey: c.key, ...(c.key.startsWith('eyJ') ? { Authorization: `Bearer ${c.key}` } : {}), 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
     const t = await r.text(); return t ? JSON.parse(t) : null;
   },
