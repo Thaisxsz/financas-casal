@@ -167,7 +167,7 @@ function txRow(t) {
   return `<div class="tx" data-act="edit-tx" data-id="${t.id}" data-p="${t._p || UI.profile}">
     ${logoHTML(t)}
     <div class="grow"><div class="ellipsis" style="font-weight:600">${esc(title)}</div>
-      <div class="meta"><span>${dateBR(t.date)}</span><span style="color:${c.color}">· ${esc(c.name)}</span>${t.payment ? `<span>· ${esc(paymentLabel(t.payment))}</span>` : ''}${t.inst ? `<span class="pill pend" style="padding:1px 7px">${t.inst.k}/${t.inst.n}</span>` : ''}${t.type === 'receita' && t.proportional === false && UI.profile !== 'casa' ? '<span>· fora da divisão</span>' : ''}${t.from ? `<span>· de ${PROFILES[t.from].name}</span>` : ''}</div></div>
+      <div class="meta"><span>${dateBR(t.date)}</span><span style="color:${c.color}">· ${esc(c.name)}</span>${t.payment ? `<span>· ${esc(paymentLabel(t.payment))}</span>` : ''}${t.inst ? `<span class="pill pend" style="padding:1px 7px">${t.inst.k}/${t.inst.n}</span>` : ''}${t.type === 'receita' && t.proportional === false && UI.profile !== 'casa' ? '<span>· fora da divisão</span>' : ''}${t.from ? `<span>· de ${PROFILES[t.from].name}</span>` : ''}${t.receipts?.length ? `<span title="Tem comprovante" style="display:inline-flex">${ic('paperclip', 13)}</span>` : ''}</div></div>
     <div class="amt num ${isInc ? 'pos' : ''}">${isInc ? '+' : '−'} ${money(t.amount)}</div></div>`;
 }
 function txList(txs, { group = true, empty = 'Nenhum lançamento neste mês.' } = {}) {

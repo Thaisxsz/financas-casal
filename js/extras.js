@@ -25,7 +25,7 @@ function incomeSourcesHTML(p, ym) {
       const body = src.kind === 'emprego'
         ? ['fixo', 'he'].map(part => { const t = getItem(p, 'tx', incId(src.id, part, ym)); return `<label class="field" style="margin-top:10px"><span>${part === 'fixo' ? 'Salário fixo' : 'Horas extras'}</span>${moneyField('', t ? t.amount : '', { attrs: `data-inc="${src.id}" data-part="${part}"` })}</label>`; }).join('')
         : `<div class="list" style="margin-top:6px">${items.map(t => `<div class="row small" style="padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer" data-act="edit-tx" data-id="${t.id}"><span class="grow ellipsis">${esc(t.desc || 'Trabalho')} <span class="muted">· ${dateBR(t.date)}</span></span><b class="num pos">${money(t.amount)}</b></div>`).join('') || '<div class="small muted" style="padding:6px 0">Nenhum trabalho lançado neste mês.</div>'}</div>
-           <button class="btn sm ghost" style="margin-top:10px" data-act="src-add" data-src="${src.id}">+ Lançar ${src.id === 'freela' ? 'freela' : 'valor'}</button>`;
+           <button class="btn sm ghost" style="margin-top:10px" data-act="src-add" data-src="${src.id}">${src.id === 'freela' ? 'Abrir escritórios e projetos' : '+ Lançar valor'}</button>`;
       return `<div class="src-card">
         <div class="row between"><div><b>${esc(src.name)}</b>${src.note ? `<div class="small muted">${esc(src.note)}</div>` : ''}</div><button class="icon-btn" data-act="src-edit" data-src="${src.id}" aria-label="Editar">${ic('pencil')}</button></div>
         ${body}
@@ -66,76 +66,141 @@ document.addEventListener('change', e => {
 });
 
 /* =================== freelancer =================== */
+/* Escritórios > projetos (horas × valor da hora) > recebimentos (lançamentos de receita). */
 const freelaJobs = p => all(p, 'tx').filter(t => t.type === 'receita' && t.source === 'freela');
 const fmtHours = h => (Math.round((h || 0) * 100) / 100).toLocaleString('pt-BR') + ' h';
+const myRate = p => Number(kvGet(p, 'freelaRate', 0)) || 0;
+const fOffices = p => all(p, 'freela').filter(x => x.kind === 'office');
+const fProjects = p => all(p, 'freela').filter(x => x.kind === 'project');
+const projValue = x => (x.value != null && x.value !== '' ? Number(x.value) : round2((x.hours || 0) * (x.rate || 0)));
+function officeList(p) {
+  const offs = fOffices(p).map(o => ({ ...o }));
+  // escritórios que só existem em recebimentos antigos (antes dos projetos)
+  freelaJobs(p).forEach(t => { const n = (t.office || '').trim(); if (n && !offs.some(o => norm(o.name) === norm(n))) offs.push({ id: 'legacy:' + n, name: n, kind: 'office', legacy: true }); });
+  return offs.map(o => {
+    const projects = fProjects(p).filter(x => x.officeId === o.id).map(x => {
+      const recs = freelaJobs(p).filter(t => t.projectId === x.id), received = sum(recs, t => t.amount), value = projValue(x);
+      return { ...x, value, received, owed: Math.max(round2(value - received), 0), recs };
+    }).sort((a, b) => b.owed - a.owed || (b.date || '').localeCompare(a.date || ''));
+    const loose = freelaJobs(p).filter(t => !t.projectId && norm((t.office || '').trim()) === norm(o.name));
+    return { ...o, projects, loose, owed: sum(projects, x => x.owed), received: sum(projects, x => x.received) + sum(loose, t => t.amount), value: sum(projects, x => x.value), hours: sum(projects, x => x.hours || 0) };
+  }).sort((a, b) => b.owed - a.owed || b.received - a.received || a.name.localeCompare(b.name));
+}
+async function ensureOffice(p, id) {
+  if (!String(id).startsWith('legacy:')) return id;
+  return put(p, 'freela', { kind: 'office', name: id.slice(7) }).id;
+}
 VIEWS.freela = () => {
   const p = UI.profile, ym = UI.month, year = ym.slice(0, 4), mon = MONTHS[Number(ym.slice(5)) - 1];
-  const jobs = freelaJobs(p), monthJobs = jobs.filter(t => txMonth(t) === ym).sort((a, b) => b.date.localeCompare(a.date));
-  const yearJobs = jobs.filter(t => txMonth(t).startsWith(year));
-  const mTot = sum(monthJobs, t => t.amount), mHours = sum(monthJobs, t => t.hours || 0);
-  const ratedH = sum(monthJobs.filter(t => t.hours > 0), t => t.hours), ratedV = sum(monthJobs.filter(t => t.hours > 0), t => t.amount);
-  const offices = {};
-  yearJobs.forEach(t => { const k = (t.office || 'Sem escritório').trim(); const o = offices[k] || (offices[k] = { name: k, total: 0, hours: 0, n: 0, month: 0 }); o.total += t.amount; o.hours += t.hours || 0; o.n++; if (txMonth(t) === ym) o.month += t.amount; });
-  const offList = Object.values(offices).sort((a, b) => b.total - a.total), maxOff = Math.max(...offList.map(o => o.total), 1);
+  const offices = officeList(p), jobs = freelaJobs(p);
+  const owed = sum(offices, o => o.owed), monthRec = sum(jobs.filter(t => txMonth(t) === ym), t => t.amount), yearRec = sum(jobs.filter(t => txMonth(t).startsWith(year)), t => t.amount);
+  const rate = myRate(p), RED = '#B42318';
+  const debtors = offices.filter(o => o.owed > 0);
   return `<div class="grid g3">
-    <div class="card hero"><div class="label">${ic('laptop')} Freelas em ${mon}</div><div class="big num">${money(mTot)}</div><div class="small" style="opacity:.92;margin-top:10px">${monthJobs.length} recebimento(s) · ${fmtHours(mHours)}</div></div>
-    <div class="card stat"><div class="label"><span class="dot-ic">${ic('clock')}</span>Média por hora</div><div class="val num">${ratedH ? money(ratedV / ratedH) : '—'}</div><div class="sub">${ratedH ? `em ${fmtHours(ratedH)} lançadas` : 'Lance as horas para ver a média'}</div></div>
-    <div class="card stat"><div class="label"><span class="dot-ic">${ic('trending-up')}</span>Total em ${year}</div><div class="val num pos">${money(sum(yearJobs, t => t.amount))}</div><div class="sub">${yearJobs.length} recebimento(s) · ${fmtHours(sum(yearJobs, t => t.hours || 0))}</div></div>
+    <div class="card hero"><div class="label">${ic('laptop')} A receber dos escritórios</div><div class="big num">${money(owed)}</div><div class="small" style="opacity:.92;margin-top:10px">${debtors.length ? debtors.slice(0, 3).map(o => `${esc(o.name)} ${money(o.owed)}`).join(' · ') : 'Ninguém te devendo agora'}</div></div>
+    <div class="card stat"><div class="label"><span class="dot-ic">${ic('arrow-up-right')}</span>Recebido em ${mon}</div><div class="val num pos">${money(monthRec)}</div><div class="sub">No ano de ${year}: <b class="num">${money(yearRec)}</b></div></div>
+    <div class="card stat"><div class="label"><span class="dot-ic">${ic('clock')}</span>Minha hora vale</div><div class="val num">${rate ? money(rate) : '—'}</div><div class="sub"><button class="btn sm ghost" data-act="freela-rate">${rate ? 'Alterar' : 'Definir valor da hora'}</button></div></div>
   </div>
-  <div class="grid g2 section">
-    <div class="card"><div class="card-title"><h3>Recebimentos de ${mon}</h3><button class="btn sm" data-act="freela-new">+ Lançar freela</button></div>
-      ${monthJobs.length ? `<div class="list">${monthJobs.map(t => `<div class="detail-row" data-act="freela-edit" data-id="${t.id}" style="cursor:pointer">
-        <span class="sq-ic" style="background:#5B8DEF1f">${ic('building-2', 22)}</span>
-        <div class="grow"><b class="ellipsis">${esc(t.office || 'Sem escritório')}</b><div class="small muted">${dateBR(t.date)}${t.hours ? ` · ${fmtHours(t.hours)}${t.rate ? ` × ${money(t.rate)}` : ''}` : ''}${t.desc && !t.desc.startsWith('Freela · ') ? ` · ${esc(t.desc)}` : ''}${t.proportional === false ? ' · fora da divisão' : ''}</div></div>
-        <b class="num pos">${money(t.amount)}</b></div>`).join('')}</div>`
-      : `<div class="empty"><div class="e-ic">${ic('laptop')}</div>Nenhum freela lançado em ${mon}.<br><span class="small">Lance cada recebimento com o escritório, as horas e o valor da hora.</span></div>`}
-    </div>
-    <div class="card"><div class="card-title"><h3>Por escritório · ${year}</h3></div>
-      ${offList.length ? offList.map(o => `<div style="padding:10px 0;border-bottom:1px solid var(--line)">
-        <div class="row between"><b class="ellipsis">${esc(o.name)}</b><b class="num">${money(o.total)}</b></div>
-        <div class="bar" style="height:6px;background:var(--c-50);border-radius:4px;margin:6px 0"><i style="display:block;height:100%;width:${(o.total / maxOff * 100).toFixed(1)}%;background:var(--c-500);border-radius:4px"></i></div>
-        <div class="small muted">${o.n} recebimento(s)${o.hours ? ` · ${fmtHours(o.hours)} · ${money(o.total / o.hours)}/h` : ''}${o.month ? ` · ${money(o.month)} em ${mon}` : ''}</div></div>`).join('')
-      : '<div class="small muted">Os escritórios aparecem aqui conforme você lança.</div>'}
-    </div>
-  </div>`;
+  <div class="section row between wrap" style="gap:10px"><h3 style="margin:0">Escritórios</h3><div class="row wrap" style="gap:8px"><button class="btn sm line" data-act="freela-office">+ Novo escritório</button><button class="btn sm" data-act="freela-proj">+ Novo projeto</button></div></div>
+  ${offices.length ? `<div class="grid g2">${offices.map(o => `<div class="card">
+    <div class="card-title"><div><h3 class="row" style="gap:8px">${ic('building-2', 20)} ${esc(o.name)}</h3><div class="small muted">${o.projects.length} projeto(s)${o.hours ? ` · ${fmtHours(o.hours)}` : ''} · recebido ${money(o.received)}</div></div>
+      <div style="text-align:right"><div class="small muted">Te deve</div><b class="num" style="font-size:1.2rem;color:${o.owed ? RED : 'var(--ok)'}">${money(o.owed)}</b></div></div>
+    ${o.projects.map(x => `<div class="detail-row" style="cursor:pointer;align-items:flex-start" data-act="freela-proj" data-id="${x.id}">
+      <div class="grow"><b>${esc(x.name)}</b><div class="small muted">${x.hours ? `${fmtHours(x.hours)} × ${money(x.rate)} = ` : ''}<b class="num">${money(x.value)}</b>${x.date ? ` · ${dateBR(x.date)}` : ''}</div>
+        <div class="small">Recebido <b class="num pos">${money(x.received)}</b>${x.owed ? ` · falta <b class="num" style="color:${RED}">${money(x.owed)}</b>` : ' · <span class="pos">quitado</span>'}</div></div>
+      ${x.owed ? `<button class="btn sm" data-act="freela-receive" data-id="${x.id}">Receber</button>` : ''}</div>`).join('') || '<div class="small muted" style="padding:6px 0">Nenhum projeto ainda.</div>'}
+    ${o.loose.length ? `<div class="small muted" style="margin-top:10px;font-weight:600">Recebimentos sem projeto</div>${o.loose.map(t => `<div class="row between small" style="padding:6px 0;cursor:pointer" data-act="freela-edit" data-id="${t.id}"><span>${dateBR(t.date)}${t.hours ? ` · ${fmtHours(t.hours)}` : ''}</span><b class="num pos">${money(t.amount)}</b></div>`).join('')}` : ''}
+    <button class="btn sm ghost" style="margin-top:10px" data-act="freela-proj" data-office="${esc(o.id)}">+ Projeto neste escritório</button>
+    ${o.legacy ? '' : `<button class="btn sm ghost" style="margin-top:10px" data-act="freela-office" data-id="${o.id}">Editar escritório</button>`}
+  </div>`).join('')}</div>`
+  : `<div class="card empty"><div class="e-ic">${ic('building-2')}</div>Cadastre os escritórios para quem você faz freela.<br><span class="small">Dentro de cada um, lance os projetos com as horas e o valor da sua hora. O app calcula quanto cada projeto vale e quanto ainda falta receber.</span></div>`}`;
 };
-function openFreela(p, id) {
-  const t = id ? getItem(p, 'tx', id) : null;
-  const src = incomeSources(p).find(s => s.id === 'freela');
-  const offices = [...new Set(freelaJobs(p).map(x => (x.office || '').trim()).filter(Boolean))].sort();
-  const f = t || { office: '', date: UI.month === curMonth() ? todayISO() : `${UI.month}-05`, hours: '', rate: '', amount: '', desc: '', proportional: src ? src.proportional !== false : true };
-  const m = openModal(`${modalHead(t ? 'Editar freela' : 'Lançar freela')}<div class="modal-body stack"><div class="fields">
-    <label class="field full"><span>Escritório</span><input class="input" id="fr-office" list="fr-offices" value="${esc(f.office || '')}" placeholder="Ex.: Escritório Silva Arquitetura"><datalist id="fr-offices">${offices.map(o => `<option value="${esc(o)}">`).join('')}</datalist></label>
-    <label class="field"><span>Data do recebimento</span><input class="input" type="date" id="fr-date" value="${f.date}"></label>
-    <label class="field"><span>Horas trabalhadas</span><input class="input" type="number" min="0" step="0.25" id="fr-hours" value="${f.hours || ''}" placeholder="Ex.: 12"></label>
-    <label class="field"><span>Valor da hora</span>${moneyField('fr-rate', f.rate || '')}</label>
-    <label class="field"><span>Valor recebido</span>${moneyField('fr-amount', f.amount || '')}</label>
-    <label class="field full"><span>Descrição</span><input class="input" id="fr-desc" value="${esc(f.desc || '')}" placeholder="Opcional. Ex.: Projeto executivo, maquete 3D"></label></div>
-    <p class="small muted" id="fr-calc"></p>
-    <label class="row small" style="gap:8px"><span class="switch"><input type="checkbox" id="fr-prop" ${f.proportional !== false ? 'checked' : ''}><i></i></span>Conta na renda do mês (entra na divisão das contas da casa)</label></div>
-    <div class="modal-foot">${t ? '<button class="btn danger" id="fr-del" style="margin-right:auto">Excluir</button>' : ''}<button class="btn line" data-act="close">Cancelar</button><button class="btn" id="fr-ok">Salvar</button></div>`, { sm: true });
-  let manual = !!(t && t.hours && t.rate && round2(t.hours * t.rate) !== t.amount);
-  const calc = () => {
-    const h = Number(val(m, '#fr-hours')) || 0, r = parseMoney(val(m, '#fr-rate'));
-    m.querySelector('#fr-calc').textContent = h && r ? `${fmtHours(h)} × ${money(r)} = ${money(h * r)}` : 'Preencha horas e valor da hora para calcular, ou digite só o valor recebido.';
-    if (h && r && !manual) { const el = m.querySelector('#fr-amount'); el.value = round2(h * r).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
-  };
-  m.querySelector('#fr-hours').addEventListener('input', calc);
-  m.querySelector('#fr-rate').addEventListener('input', calc);
-  m.querySelector('#fr-amount').addEventListener('input', () => { manual = true; });
-  calc();
-  m.querySelector('#fr-del')?.addEventListener('click', () => confirmModal('Excluir este recebimento de freela?', 'Excluir', () => { del(p, 'tx', t.id); render(); }));
-  m.querySelector('#fr-ok').addEventListener('click', () => {
-    const hours = Number(val(m, '#fr-hours')) || 0, rate = parseMoney(val(m, '#fr-rate'));
-    let amount = parseMoney(val(m, '#fr-amount')); if (!(amount > 0) && hours && rate) amount = round2(hours * rate);
-    if (!(amount > 0)) return toast('Informe o valor recebido');
-    const office = val(m, '#fr-office').trim(), date = val(m, '#fr-date') || todayISO();
-    if (!office) return toast('Informe o escritório');
-    const desc = val(m, '#fr-desc').trim();
-    put(p, 'tx', { ...(t || {}), id: t ? t.id : uid(), type: 'receita', category: 'freela', source: 'freela', amount, date, invoice: null, office, hours, rate, desc: desc || `Freela · ${office}`, proportional: m.querySelector('#fr-prop').checked, payment: t?.payment || 'pix' });
-    closeModal(); toast(t ? 'Freela atualizado' : 'Freela lançado'); render();
+function openFreelaRate(p) {
+  const m = openModal(`${modalHead('Quanto vale a minha hora')}<div class="modal-body stack">
+    ${moneyField('fr-myrate', myRate(p) || '', { big: true })}
+    <p class="small muted">Usado como sugestão nos projetos novos. Você pode mudar o valor em cada projeto.</p></div>
+    <div class="modal-foot"><button class="btn line" data-act="close">Cancelar</button><button class="btn" id="fr-ok">Salvar</button></div>`, { sm: true });
+  m.querySelector('#fr-ok').addEventListener('click', () => { kvSet(p, 'freelaRate', parseMoney(val(m, '#fr-myrate'))); closeModal(); render(); });
+}
+function openFreelaOffice(p, id) {
+  const o = id ? getItem(p, 'freela', id) : { kind: 'office', name: '' };
+  const m = openModal(`${modalHead(id ? 'Editar escritório' : 'Novo escritório')}<div class="modal-body stack">
+    <label class="field"><span>Nome do escritório</span><input class="input" id="fo-name" value="${esc(o.name)}" placeholder="Ex.: Silva Arquitetura"></label>
+    <label class="field"><span>Contato (opcional)</span><input class="input" id="fo-contact" value="${esc(o.contact || '')}" placeholder="Nome, telefone…"></label></div>
+    <div class="modal-foot">${id ? '<button class="btn danger" id="fo-del" style="margin-right:auto">Excluir</button>' : ''}<button class="btn line" data-act="close">Cancelar</button><button class="btn" id="fo-ok">Salvar</button></div>`, { sm: true });
+  m.querySelector('#fo-del')?.addEventListener('click', () => {
+    if (fProjects(p).some(x => x.officeId === id)) return toast('Exclua ou mova os projetos deste escritório antes');
+    confirmModal(`Excluir “${esc(o.name)}”?`, 'Excluir', () => del(p, 'freela', id));
+  });
+  m.querySelector('#fo-ok').addEventListener('click', () => {
+    const name = val(m, '#fo-name').trim(); if (!name) return toast('Informe o nome');
+    const saved = put(p, 'freela', { ...o, name, contact: val(m, '#fo-contact').trim() });
+    if (id && o.name !== name) freelaJobs(p).filter(t => norm(t.office || '') === norm(o.name)).forEach(t => put(p, 'tx', { ...t, office: name }));
+    closeModal(); toast(id ? 'Escritório atualizado' : 'Escritório criado'); render(); return saved;
   });
 }
+function openFreelaProject(p, id, officeId) {
+  const x = id ? getItem(p, 'freela', id) : { kind: 'project', officeId: officeId || '', name: '', hours: '', rate: myRate(p) || '', value: null, date: todayISO(), notes: '' };
+  const offices = officeList(p);
+  if (!offices.length) { toast('Cadastre um escritório primeiro'); return openFreelaOffice(p); }
+  const recs = id ? freelaJobs(p).filter(t => t.projectId === id).sort((a, b) => a.date.localeCompare(b.date)) : [];
+  let manual = id ? x.value != null && round2((x.hours || 0) * (x.rate || 0)) !== Number(x.value) : false;
+  const m = openModal(`${modalHead(id ? esc(x.name) : 'Novo projeto')}<div class="modal-body stack"><div class="fields">
+    <label class="field full"><span>Escritório</span><select class="input" id="fp-office">${offices.map(o => `<option value="${esc(o.id)}" ${o.id === x.officeId ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>
+    <label class="field full"><span>Projeto</span><input class="input" id="fp-name" value="${esc(x.name)}" placeholder="Ex.: Executivo casa Alphaville"></label>
+    <label class="field"><span>Horas trabalhadas</span><input class="input" type="number" min="0" step="0.25" id="fp-hours" value="${x.hours || ''}" placeholder="Ex.: 40"></label>
+    <label class="field"><span>Valor da minha hora</span>${moneyField('fp-rate', x.rate || '')}</label>
+    <label class="field"><span>Valor do projeto</span>${moneyField('fp-value', id ? projValue(x) : '')}</label>
+    <label class="field"><span>Data</span><input class="input" type="date" id="fp-date" value="${x.date || todayISO()}"></label>
+    <label class="field full"><span>Observações</span><input class="input" id="fp-notes" value="${esc(x.notes || '')}" placeholder="Opcional"></label></div>
+    <p class="small muted" id="fp-calc"></p>
+    ${id ? `<div class="card" style="background:var(--c-50);box-shadow:none;padding:14px"><div class="row between"><b>Recebimentos</b><button type="button" class="btn sm" data-act="freela-receive" data-id="${id}">+ Receber</button></div>
+      ${recs.map(t => `<div class="row between small" style="padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer" data-act="freela-edit" data-id="${t.id}"><span>${dateBR(t.date)}${t.receipts?.length ? ` ${ic('paperclip', 12)}` : ''}</span><b class="num pos">${money(t.amount)}</b></div>`).join('') || '<div class="small muted" style="padding-top:6px">Nada recebido ainda.</div>'}</div>` : ''}</div>
+    <div class="modal-foot">${id ? '<button class="btn danger" id="fp-del" style="margin-right:auto">Excluir</button>' : ''}<button class="btn line" data-act="close">Cancelar</button><button class="btn" id="fp-ok">Salvar</button></div>`);
+  const calc = () => {
+    const h = Number(val(m, '#fp-hours')) || 0, r = parseMoney(val(m, '#fp-rate'));
+    m.querySelector('#fp-calc').textContent = h && r ? `${fmtHours(h)} × ${money(r)} = ${money(h * r)}${manual ? ' (você ajustou o valor do projeto)' : ''}` : 'Informe as horas e o valor da hora para calcular o valor do projeto.';
+    if (h && r && !manual) m.querySelector('#fp-value').value = round2(h * r).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  };
+  m.querySelector('#fp-hours').addEventListener('input', calc); m.querySelector('#fp-rate').addEventListener('input', calc);
+  m.querySelector('#fp-value').addEventListener('input', () => { manual = true; calc(); });
+  calc();
+  m.querySelector('#fp-del')?.addEventListener('click', () => confirmModal(`Excluir o projeto “${esc(x.name)}”? Os recebimentos continuam no extrato.`, 'Excluir', () => { recs.forEach(t => put(p, 'tx', { ...t, projectId: null })); del(p, 'freela', id); render(); }));
+  m.querySelector('#fp-ok').addEventListener('click', async () => {
+    const name = val(m, '#fp-name').trim(); if (!name) return toast('Dê um nome ao projeto');
+    const officeId = await ensureOffice(p, val(m, '#fp-office'));
+    const hours = Number(val(m, '#fp-hours')) || 0, rate = parseMoney(val(m, '#fp-rate')), value = parseMoney(val(m, '#fp-value')) || round2(hours * rate);
+    put(p, 'freela', { ...x, officeId, name, hours, rate, value, date: val(m, '#fp-date'), notes: val(m, '#fp-notes').trim() });
+    closeModal(); toast(id ? 'Projeto atualizado' : 'Projeto criado'); render();
+  });
+}
+/* recebimento: novo (de um projeto) ou edição de um já lançado */
+function openFreela(p, txId, projectId) {
+  const t = txId ? getItem(p, 'tx', txId) : null;
+  projectId = projectId || t?.projectId || null;
+  const proj = projectId ? getItem(p, 'freela', projectId) : null;
+  const office = proj ? (fOffices(p).find(o => o.id === proj.officeId)?.name || '') : (t?.office || '');
+  const projInfo = proj ? officeList(p).flatMap(o => o.projects).find(x => x.id === projectId) : null;
+  const src = incomeSources(p).find(s => s.id === 'freela');
+  const f = t || { date: todayISO(), amount: projInfo ? projInfo.owed : '', proportional: src ? src.proportional !== false : true, receipts: [] };
+  const rcs = [...(f.receipts || [])];
+  const m = openModal(`${modalHead(t ? 'Recebimento de freela' : 'Receber')}<div class="modal-body stack">
+    <div class="card soft small">${ic('building-2', 16)} <b>${esc(office || 'Sem escritório')}</b>${proj ? ` · ${esc(proj.name)}` : ''}${projInfo ? `<div class="muted" style="margin-top:4px">Projeto ${money(projInfo.value)} · recebido ${money(projInfo.received)} · falta ${money(projInfo.owed)}</div>` : ''}</div>
+    ${moneyField('fr-amount', f.amount || '', { big: true })}
+    <label class="field"><span>Data do recebimento</span><input class="input" type="date" id="fr-date" value="${f.date}"></label>
+    <div><div class="small muted" style="font-weight:600;margin-bottom:6px">Comprovante</div><div class="fr-rc"></div></div>
+    <label class="row small" style="gap:8px"><span class="switch"><input type="checkbox" id="fr-prop" ${f.proportional !== false ? 'checked' : ''}><i></i></span>Conta na renda do mês (entra na divisão das contas da casa)</label></div>
+    <div class="modal-foot">${t ? '<button class="btn danger" id="fr-del" style="margin-right:auto">Excluir</button>' : ''}<button class="btn line" data-act="close">Cancelar</button><button class="btn" id="fr-ok">Salvar</button></div>`, { sm: true });
+  const drawRc = () => { const b = m.querySelector('.fr-rc'); b.innerHTML = receiptsHTML(rcs, { p }); bindReceipts(b, p, rcs, drawRc); };
+  drawRc();
+  m.querySelector('#fr-del')?.addEventListener('click', () => confirmModal('Excluir este recebimento?', 'Excluir', () => { del(p, 'tx', t.id); render(); }));
+  m.querySelector('#fr-ok').addEventListener('click', () => {
+    const amount = parseMoney(val(m, '#fr-amount')); if (!(amount > 0)) return toast('Informe o valor recebido');
+    put(p, 'tx', { ...(t || {}), id: t ? t.id : uid(), type: 'receita', category: 'freela', source: 'freela', amount, date: val(m, '#fr-date') || todayISO(), invoice: null, office, projectId, desc: proj ? `${proj.name} · ${office}` : (t?.desc || `Freela · ${office}`), proportional: m.querySelector('#fr-prop').checked, payment: t?.payment || 'pix', receipts: rcs });
+    closeModal(); toast(t ? 'Recebimento atualizado' : 'Recebimento lançado'); render();
+  });
+}
+
 /* =================== casamento =================== */
 /* entrada + pagamentos registrados = já pago; contratado − já pago = a pagar */
 const wPayments = w => (w.payments || []).reduce((a, x) => a + (Number(x.amount) || 0), 0);
@@ -187,10 +252,17 @@ VIEWS.casamento = () => {
     : `<div class="empty"><div class="e-ic">${ic('rings')}</div>Adicione os fornecedores do casamento um a um ou importe a planilha de vocês.<br><span class="small">Os valores daqui não entram no saldo nem nas despesas do mês da tela inicial.</span></div>`}
   </div>`;
 };
+const PAY_METHODS = [['pix', 'Pix / transferência'], ['dinheiro', 'Dinheiro'], ['boleto', 'Boleto'], ['debito', 'Cartão de débito'], ['cartao', 'Cartão de crédito']];
+const methodSelect = (id, cur = 'pix') => `<select class="input" id="${id}">${PAY_METHODS.map(([k, l]) => `<option value="${k}" ${k === cur ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
+function methodText(x) {
+  if (x.method === 'cartao') return x.cardN > 1 ? `Cartão em ${x.cardN}x de ${money(x.amount / x.cardN)}` : 'Cartão de crédito à vista';
+  return (PAY_METHODS.find(m => m[0] === x.method) || [])[1] || '';
+}
 const whoSelect = (id, cur, giver) => `<select class="input" id="${id}" style="width:auto"><option value="casal" ${cur !== 'presente' ? 'selected' : ''}>Nós</option><option value="presente" ${cur === 'presente' ? 'selected' : ''}>${esc(giver || 'Quem deu o presente')}</option></select>`;
 function openWedding(id) {
   const w = id ? getItem('casa', 'wedding', id) : { what: '', supplier: '', total: 0, entrada: 0, deadline: '', notes: '', payments: [], payer: 'casal' };
   let pays = (w.payments || []).map(x => ({ id: x.id || uid(), by: 'casal', ...x })), payer = w.payer || 'casal';
+  let newRc = [];
   let giftAll = isGift(w) ? (w.giftAmount == null || wGift(w) >= (w.total || 0)) : false;
   const m = openModal(`${modalHead(id ? esc(wName(w)) : 'Novo fornecedor')}<div class="modal-body stack"><div class="fields">
     <label class="field full"><span>Fornecedor</span><input class="input" id="w-sup" value="${esc(w.supplier || '')}" placeholder="Ex.: Buffet Sabor & Arte"></label>
@@ -211,7 +283,11 @@ function openWedding(id) {
     <div class="card" style="background:var(--c-50);box-shadow:none;padding:14px">
       <div class="row between" style="margin-bottom:6px"><b>Pagamentos ao fornecedor</b><span class="small muted" id="w-instinfo"></span></div>
       <div id="w-pays"></div>
-      <div class="row wrap" style="gap:8px;margin-top:8px;align-items:flex-end"><label class="field grow" style="min-width:130px"><span>Valor</span>${moneyField('w-pv', '')}</label><label class="field"><span>Data</span><input class="input" type="date" id="w-pd" value="${todayISO()}"></label><label class="field w-eby"><span>Quem pagou</span>${whoSelect('w-pby', 'casal', w.giver)}</label><button type="button" class="btn sm" id="w-padd">+ Adicionar</button></div>
+      <div class="w-addpay" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)"><div class="small" style="font-weight:650;margin-bottom:8px">Novo pagamento</div>
+        <div class="fields"><label class="field"><span>Valor</span>${moneyField('w-pv', '')}</label><label class="field"><span>Data</span><input class="input" type="date" id="w-pd" value="${todayISO()}"></label>
+        <label class="field"><span>Forma de pagamento</span>${methodSelect('w-pm')}</label><label class="field" id="w-pn-f"><span>Parcelas no cartão</span><input class="input" type="number" min="1" max="24" id="w-pn" value="1"></label>
+        <label class="field w-eby"><span>Quem pagou</span>${whoSelect('w-pby', 'casal', w.giver)}</label></div>
+        <div class="row between wrap" style="gap:8px;margin-top:10px"><div class="w-newrc">${receiptsHTML(newRc, { p: 'casa' })}</div><button type="button" class="btn sm" id="w-padd">+ Adicionar pagamento</button></div></div>
       <div id="w-sum" style="margin-top:12px"></div></div></div>
     <div class="modal-foot">${id ? '<button class="btn danger" id="w-del" style="margin-right:auto">Excluir</button>' : ''}<button class="btn line" data-act="close">Cancelar</button><button class="btn" id="w-ok">Salvar</button></div>`);
   const draft = () => {
@@ -227,7 +303,7 @@ function openWedding(id) {
     m.querySelector('#w-gamt-f').style.display = giftAll ? 'none' : '';
     const d = draft(), sp = weddingSplit(d), total = d.total;
     m.querySelector('#w-gours').innerHTML = giftAll ? '' : `<div class="small">Nossa parte: <b class="num">${money(sp.ours)}</b></div>`;
-    m.querySelector('#w-pays').innerHTML = pays.length ? pays.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => `<div class="row between small" style="padding:6px 0;border-bottom:1px solid var(--line)"><span>${dateBR(x.date)}${payer === 'presente' ? ` · <span class="muted">${x.by === 'presente' ? esc(gv) : 'Nós'}</span>` : ''}</span><span class="row" style="gap:8px"><b class="num">${money(x.amount)}</b><button type="button" class="icon-btn" data-rm="${x.id}" aria-label="Remover">${ic('x', 16)}</button></span></div>`).join('') : '<div class="small muted">Nenhum pagamento além da entrada.</div>';
+    m.querySelector('#w-pays').innerHTML = pays.length ? pays.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => `<div class="w-pay" data-pid="${x.id}" style="padding:8px 0;border-bottom:1px solid var(--line)"><div class="row between small"><span><b>${dateBR(x.date)}</b>${methodText(x) ? ` · ${methodText(x)}` : ''}${payer === 'presente' ? ` · <span class="muted">${x.by === 'presente' ? esc(gv) : 'Nós'}</span>` : ''}</span><span class="row" style="gap:8px"><b class="num">${money(x.amount)}</b><button type="button" class="icon-btn" data-rm="${x.id}" aria-label="Remover">${ic('x', 16)}</button></span></div><div style="margin-top:6px">${receiptsHTML(x.receipts || [], { p: 'casa' }).replace('class="rc-list"', 'class="rc-list sm"')}</div></div>`).join('') : '<div class="small muted">Nenhum pagamento além da entrada.</div>';
     const it = Number(val(m, '#w-inst')) || 0, ip = Number(val(m, '#w-instp')) || 0;
     m.querySelector('#w-instinfo').textContent = it ? `${Math.min(ip, it)}/${it} parcelas · ${ip >= it ? 'todas pagas' : `faltam ${it - ip}`}` : '';
     const line = (l, v, st = '') => `<div class="row between small" style="${st}"><span>${l}</span><span class="num">${v}</span></div>`;
@@ -237,6 +313,9 @@ function openWedding(id) {
          <div class="row between"><b style="color:#B42318">Falta ${esc(gv)} pagar</b><b class="num" style="color:#B42318">${money(sp.leftGift)}</b></div>
          <div class="small muted" style="margin-top:4px">Já pago: nós ${money(sp.paidUs)} · presente ${money(sp.paidGift)}</div>`
       : `${line('Contratado', money(total))}${line('− Entrada', money(d.entrada))}${line('− Pagamentos', money(pays.reduce((a, x) => a + x.amount, 0)))}<div class="row between" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)"><b>A pagar</b><b class="num" style="color:${sp.leftUs > 0 ? '#B42318' : 'var(--ok)'}">${money(sp.leftUs)}</b></div>`;
+    m.querySelector('#w-pn-f').style.display = val(m, '#w-pm') === 'cartao' ? '' : 'none';
+    m.querySelectorAll('.w-pay').forEach(row => { const x = pays.find(y => y.id === row.dataset.pid); x.receipts = x.receipts || []; bindReceipts(row, 'casa', x.receipts, draw); });
+    const nr = m.querySelector('.w-newrc'); nr.innerHTML = receiptsHTML(newRc, { p: 'casa' }).replace('class="rc-list"', 'class="rc-list sm"'); bindReceipts(nr, 'casa', newRc, draw);
     m.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => {
       pays = pays.filter(x => x.id !== b.dataset.rm);
       const el = m.querySelector('#w-instp'); if (Number(val(m, '#w-inst')) && Number(el.value) > 0) el.value = Number(el.value) - 1;
@@ -247,10 +326,12 @@ function openWedding(id) {
   m.querySelectorAll('#w-gall button').forEach(b => b.addEventListener('click', () => { giftAll = b.dataset.v === '1'; if (!giftAll && !parseMoney(val(m, '#w-gamt'))) { const t = parseMoney(val(m, '#w-total')), e = parseMoney(val(m, '#w-ent')); if (t > e) m.querySelector('#w-gamt').value = round2(t - e).toLocaleString('pt-BR', { minimumFractionDigits: 2 }); } draw(); }));
   ['#w-total', '#w-ent', '#w-inst', '#w-instp', '#w-gamt', '#w-giver'].forEach(s => m.querySelector(s).addEventListener('input', draw));
   m.querySelector('#w-entby').addEventListener('change', draw);
+  m.querySelector('#w-pm').addEventListener('change', draw);
   m.querySelector('#w-padd').addEventListener('click', () => {
     const amount = parseMoney(val(m, '#w-pv')); if (!(amount > 0)) return toast('Informe o valor pago');
-    pays.push({ id: uid(), date: val(m, '#w-pd') || todayISO(), amount, by: payer === 'presente' ? val(m, '#w-pby') : 'casal' });
-    const it = Number(val(m, '#w-inst')) || 0, el = m.querySelector('#w-instp'); if (it && (Number(el.value) || 0) < it) el.value = (Number(el.value) || 0) + 1;
+    const method = val(m, '#w-pm'), cardN = method === 'cartao' ? Math.max(1, Number(val(m, '#w-pn')) || 1) : 0;
+    pays.push({ id: uid(), date: val(m, '#w-pd') || todayISO(), amount, by: payer === 'presente' ? val(m, '#w-pby') : 'casal', method, cardN, receipts: newRc.splice(0) });
+    const it = Number(val(m, '#w-inst')) || 0, el = m.querySelector('#w-instp'); if (method !== 'cartao' && it && (Number(el.value) || 0) < it) el.value = (Number(el.value) || 0) + 1;
     m.querySelector('#w-pv').value = ''; draw();
   });
   draw();
@@ -274,11 +355,18 @@ function openWeddingPay(id) {
     ${remainingInst ? `<div class="confirm-banner">Parcela ${(w.instPaid || 0) + 1} de ${w.instTotal} · faltam ${remainingInst}</div>` : ''}
     ${gift ? `<div class="seg" id="wp-who"><button type="button" data-v="casal">Nós pagamos</button><button type="button" data-v="presente">${ic('gift', 16)} ${esc(giverName(w))} pagou</button></div>` : ''}
     ${moneyField('wp-amount', sugg(who), { big: true })}
-    <label class="field"><span>Data do pagamento</span><input class="input" type="date" id="wp-date" value="${todayISO()}"></label>
+    <div class="fields"><label class="field"><span>Data do pagamento</span><input class="input" type="date" id="wp-date" value="${todayISO()}"></label>
+    <label class="field"><span>Forma de pagamento</span>${methodSelect('wp-m')}</label><label class="field" id="wp-n-f"><span>Parcelas no cartão</span><input class="input" type="number" min="1" max="24" id="wp-n" value="1"></label></div>
+    <div><div class="small muted" style="font-weight:600;margin-bottom:6px">Comprovante</div><div class="wp-rc"></div></div>
     ${remainingInst ? `<label class="row small"><input type="checkbox" id="wp-inst" checked> Contar como 1 parcela paga</label>` : ''}
     <p class="small muted" id="wp-info"></p></div>
     <div class="modal-foot"><button class="btn line" data-act="close">Cancelar</button><button class="btn" id="wp-ok">Registrar pagamento</button></div>`, { sm: true });
+  const rcs = [];
+  const drawRc = () => { const b = m.querySelector('.wp-rc'); b.innerHTML = receiptsHTML(rcs, { p: 'casa' }); bindReceipts(b, 'casa', rcs, drawRc); };
+  drawRc();
+  m.querySelector('#wp-m').addEventListener('change', () => draw());
   const draw = () => {
+    m.querySelector('#wp-n-f').style.display = val(m, '#wp-m') === 'cartao' ? '' : 'none';
     m.querySelectorAll('#wp-who button').forEach(b => b.classList.toggle('active', b.dataset.v === who));
     m.querySelector('#wp-info').textContent = `${who === 'presente' ? `Falta ${giverName(w)} pagar` : 'Falta nós pagarmos'}: ${money(leftOf(who))}. O pagamento fica só na aba Casamento e não mexe no saldo da casa.`;
   };
@@ -287,7 +375,8 @@ function openWeddingPay(id) {
   m.querySelector('#wp-ok').addEventListener('click', () => {
     const amount = parseMoney(val(m, '#wp-amount')); if (!(amount > 0)) return toast('Informe o valor');
     const addInst = m.querySelector('#wp-inst')?.checked ? 1 : 0;
-    const payments = [...(w.payments || []), { id: uid(), date: val(m, '#wp-date'), amount, by: who }];
+    const method = val(m, '#wp-m'), cardN = method === 'cartao' ? Math.max(1, Number(val(m, '#wp-n')) || 1) : 0;
+    const payments = [...(w.payments || []), { id: uid(), date: val(m, '#wp-date'), amount, by: who, method, cardN, receipts: rcs }];
     put('casa', 'wedding', { ...w, entrada: wEntrada(w), payments, paid: round2(wEntrada(w) + payments.reduce((a, x) => a + x.amount, 0)), instPaid: (w.instPaid || 0) + addInst });
     closeModal(); toast('Pagamento registrado'); render();
   });
@@ -502,12 +591,16 @@ function openNewStore(onDone, existing) {
 
 Object.assign(ACTIONS, {
   'inv-import': d => openInvoiceImport(d.id),
-  'freela-new': () => openFreela(UI.profile),
+  'freela-new': () => { UI.view = 'freela'; render(); },
   'freela-edit': d => openFreela(UI.profile, d.id),
+  'freela-rate': () => openFreelaRate(UI.profile),
+  'freela-office': d => openFreelaOffice(UI.profile, d.id),
+  'freela-proj': d => openFreelaProject(UI.profile, d.id, d.office),
+  'freela-receive': d => openFreela(UI.profile, null, d.id),
   'all-tx': () => { UI.allTx = !UI.allTx; render(); },
   'src-new': () => openSource(UI.profile),
   'src-edit': d => openSource(UI.profile, d.src),
-  'src-add': d => { if (d.src === 'freela') return openFreela(UI.profile); const src = incomeSources(UI.profile).find(s => s.id === d.src); openTxForm({ type: 'receita', source: d.src, category: d.src === 'freela' ? 'freela' : 'outros_r', desc: src?.id === 'freela' ? '' : src?.name, proportional: src?.proportional !== false }); },
+  'src-add': d => { if (d.src === 'freela') { UI.view = 'freela'; return render(); } const src = incomeSources(UI.profile).find(s => s.id === d.src); openTxForm({ type: 'receita', source: d.src, category: d.src === 'freela' ? 'freela' : 'outros_r', desc: src?.id === 'freela' ? '' : src?.name, proportional: src?.proportional !== false }); },
   'wed-edit': d => openWedding(d.id),
   'wed-pay': d => openWeddingPay(d.id),
   'wed-import': () => openWeddingImport(),

@@ -355,3 +355,15 @@ table.simple td { padding: 10px 6px; border-bottom: 1px solid var(--line); }
 .formula { background: var(--bg-soft); border-radius: 14px; padding: 12px 14px; font-size: .86rem; line-height: 1.55; }
 
 @media (max-width: 900px) { .grid.g2.wed-stats { grid-template-columns: 1fr 1fr; gap: 10px; } .wed-stats .val { font-size: 1.15rem; } .wed-row > .w-st { grid-column: 1 / -1; grid-template-columns: 1fr 72px; } }
+
+/* comprovantes */
+.rc-list { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.rc { position: relative; }
+.rc-thumb { width: 56px; height: 56px; border-radius: 12px; border: 1px solid var(--line); background: #F2F4F7; display: grid; place-items: center; overflow: hidden; color: var(--ink-2); padding: 0; }
+.rc-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.rc-thumb small { font-size: .6rem; font-weight: 700; }
+.rc-thumb.missing { opacity: .5; }
+.rc-x { position: absolute; top: -6px; right: -6px; width: 20px; height: 20px; border-radius: 50%; background: #fff; border: 1px solid var(--line); display: grid; place-items: center; padding: 0; }
+.rc-add { height: 56px; padding: 0 14px; border-radius: 12px; border: 1px dashed var(--line); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--ink-2); font-size: .85rem; font-weight: 600; background: #fff; }
+.rc-list.sm .rc-thumb { width: 36px; height: 36px; border-radius: 8px; }
+.rc-list.sm .rc-add { height: 36px; padding: 0 10px; border-radius: 8px; font-size: .78rem; }

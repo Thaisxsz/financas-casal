@@ -177,7 +177,7 @@ async function sha(s) { return b64(await crypto.subtle.digest('SHA-256', te.enco
    A fusão entre aparelhos é item a item: vence o mais recente.
    - casa: aberto para os dois (cartões, gastos fixos, lançamentos da casa…)
    - thais / romulo: criptografados com o PIN de cada um.            */
-const COLLS = ['tx', 'cards', 'fixed', 'boxes', 'moves', 'kv', 'stores', 'wedding', 'cats'];
+const COLLS = ['tx', 'cards', 'fixed', 'boxes', 'moves', 'kv', 'stores', 'wedding', 'cats', 'freela'];
 const emptyDoc = () => Object.fromEntries(COLLS.map(c => [c, []]));
 function mergeDocs(a, b) {
   const out = emptyDoc();
@@ -217,17 +217,18 @@ const DB = {
 
 const docFor = p => (p === 'casa' ? DB.casa : DB.priv[p]);
 const isOpen = p => p === 'casa' || !!DB.priv[p];
-function all(p, coll) { const d = docFor(p); return d ? d[coll].filter(x => !x.deleted) : []; }
+function all(p, coll) { const d = docFor(p); return d ? (d[coll] || []).filter(x => !x.deleted) : []; }
 function getItem(p, coll, id) { return all(p, coll).find(x => x.id === id); }
 function put(p, coll, item) {
   const d = docFor(p); if (!d) throw new Error('Perfil bloqueado');
   item.id = item.id || uid(); item.updatedAt = Date.now();
+  if (!d[coll]) d[coll] = [];
   const i = d[coll].findIndex(x => x.id === item.id);
   if (i >= 0) d[coll][i] = item; else d[coll].push(item);
   markDirty(p); return item;
 }
 function del(p, coll, id) {
-  const d = docFor(p); const i = d?.[coll].findIndex(x => x.id === id);
+  const d = docFor(p); const i = d?.[coll]?.findIndex(x => x.id === id);
   if (i >= 0) { d[coll][i] = { id, deleted: true, updatedAt: Date.now() }; markDirty(p); }
 }
 function kvGet(p, k, def) { const it = all(p, 'kv').find(x => x.id === k); return it ? it.v : def; }
@@ -363,6 +364,7 @@ const Sync = {
         }
       }
       LS.set('casa', DB.casa); LS.set('pending', [...DB.pending]);
+      if (typeof flushReceipts === 'function') await flushReceipts();
       this.lastAt = Date.now(); this.setStatus('ok'); this.lastError = '';
     } catch (e) {
       console.warn('sync', e); this.lastError = String(e.message || e); this.setStatus('err');

@@ -24,8 +24,10 @@ function openTxForm(opts = {}) {
   F = { editId: null, editP: null, type: opts.type || 'despesa', profile: p, amount: '', payment: defaultPayment(p), category: null, store: '', storeOther: '', desc: '', date: todayISO(), parcelado: false, n: 2, sub: 'Supermercado', proportional: opts.proportional !== false, fromVoice: false, listening: false, source: opts.source || null };
   if (opts.category) F.category = opts.category;
   if (opts.desc) F.desc = opts.desc;
+  F.receipts = [];
   if (opts.edit) {
     const t = opts.edit;
+    F.receipts = [...(t.receipts || [])];
     Object.assign(F, { editId: t.id, editP: opts.p, type: t.link ? 'transferencia' : t.type, profile: opts.p, amount: String(t.amount).replace('.', ','), payment: t.payment || '', category: t.category, desc: t.desc || '', date: t.date, sub: t.sub || 'Supermercado', proportional: t.proportional !== false, inst: t.inst, link: t.link, source: t.source || null });
     if (t.store && !findStore(t.store)) { F.store = 'outra'; F.storeOther = t.store; } else F.store = t.store || '';
   }
@@ -53,6 +55,7 @@ function drawTxForm() {
     ${kind === 'despesa' || kind === 'transferencia' ? `<label class="field"><span>Cartão / forma de pagamento</span><select class="input" id="f-pay">${paymentOptions(f.profile).filter(o => kind !== 'transferencia' || !o.owner).map(o => `<option value="${o.id}" ${f.payment === o.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>` : ''}
     <div class="fields"><label class="field"><span>Descrição</span><input class="input" id="f-desc" value="${esc(f.desc)}" placeholder="Opcional"></label>
       <label class="field"><span>Data${f.parcelado ? ' da compra' : ''}</span><input class="input" type="date" id="f-date" value="${f.date}"></label></div>
+    <div><div class="small muted" style="font-weight:600;margin-bottom:6px">Comprovante de pagamento</div>${receiptsHTML(f.receipts, { p: f.profile })}</div>
     ${kind === 'receita' && f.profile !== 'casa' ? `<label class="row between card soft" style="padding:14px"><span><b>Entra na conta proporcional?</b><div class="small muted">Desligue para deixar este ganho 100% no seu pessoal.</div></span><span class="switch"><input type="checkbox" id="f-prop" ${f.proportional ? 'checked' : ''}><i></i></span></label>` : ''}
     ${kind === 'despesa' && !editing ? `<label class="row between card soft" style="padding:14px"><span><b>Compra parcelada?</b><div class="small muted">Cria as parcelas nos próximos meses, respeitando o fechamento do cartão.</div></span><span class="switch"><input type="checkbox" id="f-parc" ${f.parcelado ? 'checked' : ''}><i></i></span></label>
       ${f.parcelado ? `<div class="fields"><label class="field"><span>Número de parcelas</span><input class="input" type="number" min="2" max="48" id="f-n" value="${f.n}"></label><div class="field"><span class="small muted" style="font-weight:600">Valor de cada parcela</span><div class="input num" id="f-per" style="background:#fff">${money(parseMoney(f.amount) / (f.n || 1))}</div></div></div><div class="small muted" id="f-inv"></div>` : ''}` : ''}
@@ -68,6 +71,7 @@ function drawTxForm() {
   m.querySelector('#f-prop')?.addEventListener('change', e => { F.proportional = e.target.checked; });
   m.querySelector('#f-parc')?.addEventListener('change', e => { F.parcelado = e.target.checked; drawTxForm(); });
   m.querySelector('#voice-text')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyVoice(e.target.value); } });
+  bindReceipts(m, F.profile, F.receipts, drawTxForm);
   updateInstHint();
 }
 function updateInstHint() {
@@ -85,7 +89,7 @@ function saveTx() {
   const store = f.store === 'outra' ? f.storeOther.trim() : f.store;
   if (f.editId) {
     const p = f.editP, t = { ...getItem(p, 'tx', f.editId) };
-    Object.assign(t, { amount, desc: f.desc.trim(), date: f.date });
+    Object.assign(t, { amount, desc: f.desc.trim(), date: f.date, receipts: [...f.receipts] });
     if (t.link) {
       put(p, 'tx', t);
       const other = p === 'casa' ? t.from : 'casa';
@@ -106,9 +110,10 @@ function saveTx() {
     createTransfer(UI.profile, amount, f.date, f.payment || 'pix', f.desc.trim());
     closeModal(); toast('Transferência registrada nos dois perfis'); render(); return;
   }
-  const base = { type: f.type, amount, date: f.date, category: f.category, desc: f.desc.trim(), store: f.type === 'despesa' ? store : '', payment: f.type === 'despesa' ? f.payment : '', sub: f.category === 'alimentacao' ? f.sub : undefined, proportional: f.type === 'receita' && f.profile !== 'casa' ? f.proportional : undefined, source: f.type === 'receita' && f.profile !== 'casa' && f.source ? f.source : undefined, by: UI.profile };
+  const base = { type: f.type, amount, date: f.date, category: f.category, desc: f.desc.trim(), store: f.type === 'despesa' ? store : '', payment: f.type === 'despesa' ? f.payment : '', sub: f.category === 'alimentacao' ? f.sub : undefined, proportional: f.type === 'receita' && f.profile !== 'casa' ? f.proportional : undefined, source: f.type === 'receita' && f.profile !== 'casa' && f.source ? f.source : undefined, by: UI.profile, receipts: f.receipts.length ? [...f.receipts] : undefined };
   const n = f.type === 'despesa' && f.parcelado ? Math.max(2, Math.min(48, Number(f.n) || 2)) : 1;
   createTx(f.profile, base, n);
+  if (f.receipts.length) rehomeReceipts(f.receipts, f.profile);
   closeModal(); toast(n > 1 ? `${n} parcelas lançadas` : 'Lançamento salvo'); render();
 }
 function createTx(p, base, n = 1) {
