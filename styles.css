@@ -127,7 +127,7 @@ textarea.input { min-height: 80px; resize: vertical; }
 .pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: .74rem; font-weight: 600; }
 .pill.ok { background: #e5f4ec; color: var(--ok); }
 .pill.pend { background: #fdf2de; color: #a87412; }
-.pill.gift { background: #fbe9f3; color: #b4467e; display: inline-flex; align-items: center; gap: 4px; }
+.pill.gift { background: #F2F4F7; color: #667085; display: inline-flex; align-items: center; gap: 4px; }
 .pill.late { background: #fbe9ec; color: var(--bad); }
 
 .switch { position: relative; width: 46px; height: 27px; flex: none; }
@@ -208,6 +208,13 @@ textarea.input { min-height: 80px; resize: vertical; }
 .wed-row { display: grid; grid-template-columns: 1.5fr 1fr .9fr .9fr .9fr .9fr 200px; gap: 10px; align-items: center; padding: 12px 6px; border-bottom: 1px solid var(--line); font-size: .9rem; }
 .wed-row.head { font-size: .72rem; font-weight: 650; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
 .wed-row:not(.head) { cursor: pointer; }
+.w-st { display: grid; grid-template-columns: 1fr 64px; gap: 8px; align-items: center; }
+.w-st .pill { justify-self: start; text-align: left; white-space: normal; line-height: 1.25; }
+.w-st .btn { justify-self: end; }
+.pill.gift svg, .w-tot svg { color: #98A2B3; }
+.wed-stats .label .wl { display: flex; flex-direction: column; line-height: 1.15; }
+.wed-stats .label .wl b { font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; color: var(--ink); }
+.wed-stats .label .wl span { font-size: .82rem; color: var(--ink-2); }
 .wed-row:not(.head):hover { background: var(--bg-soft); }
 @media (max-width: 900px) {
   .wed-row.head { display: none; }
@@ -346,3 +353,5 @@ table.simple td { padding: 10px 6px; border-bottom: 1px solid var(--line); }
 .color-row button { width: 32px; height: 32px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px var(--line); }
 .color-row button.active { box-shadow: 0 0 0 2px var(--ink); }
 .formula { background: var(--bg-soft); border-radius: 14px; padding: 12px 14px; font-size: .86rem; line-height: 1.55; }
+
+@media (max-width: 900px) { .grid.g2.wed-stats { grid-template-columns: 1fr 1fr; gap: 10px; } .wed-stats .val { font-size: 1.15rem; } .wed-row > .w-st { grid-column: 1 / -1; grid-template-columns: 1fr 72px; } }

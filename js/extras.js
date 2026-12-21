@@ -169,22 +169,21 @@ VIEWS.casamento = () => {
   const paidUs = sum(sps, x => Math.min(x.paidUs, x.ours)), paidGift = sum(sps, x => Math.min(x.paidGift, x.gift));
   const leftUs = sum(sps, x => x.leftUs), leftGift = sum(sps, x => x.leftGift);
   const next = items.find(w => weddingStatus(w).left > 0 && w.deadline);
-  const stat = (icon, label, v, color, sub) => `<div class="card stat"><div class="label"><span class="dot-ic">${ic(icon)}</span>${label}</div><div class="val num" style="color:${color}">${money(v)}</div><div class="sub">${sub}</div></div>`;
-  return `<div class="grid g3 wed-top">
-    <div class="card hero"><div class="label">${ic('rings')} Total do casamento</div><div class="big num">${money(total)}</div><div class="small" style="opacity:.92;margin-top:10px">Parte dos noivos ${money(oursTot)}${giftTot ? ` · ${ic('gift', 14)} presentes ${money(giftTot)}` : ''}</div></div>
-    ${stat('check', 'Já pago pelos noivos', paidUs, 'var(--ok)', oursTot ? pct(paidUs / oursTot * 100) + ' da nossa parte' : '—')}
-    ${stat('gift', 'Já pago por presentes', paidGift, '#b4467e', giftTot ? pct(paidGift / giftTot * 100) + ' dos presentes' : 'Nenhum presente ainda')}
-  </div>
-  <div class="grid g2 section">
-    ${stat('hourglass', 'Falta os noivos pagarem', leftUs, '#a87412', next ? `Próximo: ${esc(wName(next))} até ${dateBR(next.deadline)}` : 'Nada pendente')}
-    ${stat('gift', 'Falta quem deu presente pagar', leftGift, '#b4467e', leftGift ? items.filter(w => weddingSplit(w).leftGift > 0).map(w => `${esc(giverName(w))}: ${money(weddingSplit(w).leftGift)}`).slice(0, 3).join(' · ') : 'Nada pendente')}
+  const RED = '#B42318';
+  const stat = (icon, top, who, v, color, sub) => `<div class="card stat"><div class="label"><span class="dot-ic">${ic(icon)}</span><span class="wl"><b>${top}</b><span>${who}</span></span></div><div class="val num" style="color:${color}">${money(v)}</div><div class="sub">${sub}</div></div>`;
+  return `<div class="card hero"><div class="label">${ic('rings')} Total do casamento</div><div class="big num">${money(total)}</div><div class="small" style="opacity:.92;margin-top:10px">Parte dos noivos ${money(oursTot)}${giftTot ? ` · ${ic('gift', 14)} presentes ${money(giftTot)}` : ''}</div></div>
+  <div class="grid g2 section wed-stats">
+    ${stat('check', 'Pago', 'noivos', paidUs, 'var(--ok)', oursTot ? pct(paidUs / oursTot * 100) + ' da parte dos noivos' : '—')}
+    ${stat('gift', 'Pago', 'presentes', paidGift, 'var(--ok)', giftTot ? pct(paidGift / giftTot * 100) + ' dos presentes' : 'Nenhum presente ainda')}
+    ${stat('hourglass', 'A pagar', 'noivos', leftUs, RED, next ? `Próximo: ${esc(wName(next))} até ${dateBR(next.deadline)}` : (leftUs ? 'Sem data limite cadastrada' : 'Nada pendente'))}
+    ${stat('gift', 'A pagar', 'presentes', leftGift, RED, leftGift ? items.filter(w => weddingSplit(w).leftGift > 0).map(w => `${esc(giverName(w))}: ${money(weddingSplit(w).leftGift)}`).slice(0, 3).join(' · ') : 'Nada pendente')}
   </div>
   <div class="card section"><div class="card-title"><h3>Fornecedores</h3><div class="row wrap"><button class="btn sm line" data-act="wed-import">${ic('upload')} Importar planilha</button><button class="btn sm" data-act="wed-edit">+ Adicionar fornecedor</button></div></div>
     ${items.length ? `<div class="wed-row head"><span>Fornecedor</span><span>Descrição</span><span>Contratado</span><span>Já pago</span><span>A pagar</span><span>Data limite</span><span>Status</span></div>
     ${items.map(w => { const st = weddingStatus(w), sp = st.sp, it = instText(w); return `<div class="wed-row" data-act="wed-edit" data-id="${w.id}">
-      <b class="ellipsis">${esc(wName(w))}</b><span class="w-sup ellipsis">${esc(w.supplier ? (w.what || '—') : '—')}</span><span class="w-tot num">${money(w.total)}${sp.gift ? `<div class="small" style="color:#b4467e">${ic('gift', 12)} presente ${money(sp.gift)}</div>` : ''}</span><span class="w-paid num">${money(st.paid)}${sp.paidGift ? `<div class="small muted">nós ${money(sp.paidUs)} · presente ${money(sp.paidGift)}</div>` : ''}${it ? `<div class="small muted">${it}</div>` : ''}</span>
-      <span class="num"><b style="color:${sp.leftUs > 0 ? '#a87412' : 'var(--ok)'}">${money(sp.leftUs)}</b>${sp.leftGift ? `<div class="small" style="color:#b4467e">+ ${money(sp.leftGift)} do presente</div>` : ''}</span><span class="w-date">${w.deadline ? dateBR(w.deadline) : '—'}</span>
-      <span class="row wrap" style="gap:6px;justify-content:flex-end">${st.giftLbl && st.k !== 'presente' && st.k !== 'pago' ? `<span class="pill gift">${ic('gift', 13)}</span>` : ''}<span class="pill ${st.cls}">${st.k === 'presente' ? ic('gift', 13) + ' ' : ''}${esc(st.label)}</span>${sp.leftUs > 0 || sp.leftGift > 0 ? `<button class="btn sm" data-act="wed-pay" data-id="${w.id}">Pagar</button>` : ''}</span></div>`; }).join('')}`
+      <b class="ellipsis">${esc(wName(w))}</b><span class="w-sup ellipsis">${esc(w.supplier ? (w.what || '—') : '—')}</span><span class="w-tot num">${money(w.total)}${sp.gift ? `<div class="small muted">${ic('gift', 12)} presente ${money(sp.gift)}</div>` : ''}</span><span class="w-paid num">${money(st.paid)}${sp.paidGift ? `<div class="small muted">nós ${money(sp.paidUs)} · presente ${money(sp.paidGift)}</div>` : ''}${it ? `<div class="small muted">${it}</div>` : ''}</span>
+      <span class="num"><b style="color:${sp.leftUs > 0 ? '#B42318' : 'var(--ok)'}">${money(sp.leftUs)}</b>${sp.leftGift ? `<div class="small" style="color:#B42318">+ ${money(sp.leftGift)} do presente</div>` : ''}</span><span class="w-date">${w.deadline ? dateBR(w.deadline) : '—'}</span>
+      <span class="w-st"><span class="pill ${st.cls}">${st.k === 'presente' || (st.giftLbl && st.k !== 'pago') ? ic('gift', 13) + ' ' : ''}${esc(st.k === 'entrada' || st.k === 'falta' ? (st.giftLbl ? st.label + ' · ' + st.giftLbl.toLowerCase() : st.label) : st.label)}</span>${sp.leftUs > 0 || sp.leftGift > 0 ? `<button class="btn sm" data-act="wed-pay" data-id="${w.id}">Pagar</button>` : '<span></span>'}</span></div>`; }).join('')}`
     : `<div class="empty"><div class="e-ic">${ic('rings')}</div>Adicione os fornecedores do casamento um a um ou importe a planilha de vocês.<br><span class="small">Os valores daqui não entram no saldo nem nas despesas do mês da tela inicial.</span></div>`}
   </div>`;
 };
@@ -234,10 +233,10 @@ function openWedding(id) {
     const line = (l, v, st = '') => `<div class="row between small" style="${st}"><span>${l}</span><span class="num">${v}</span></div>`;
     m.querySelector('#w-sum').innerHTML = payer === 'presente'
       ? `${line('Contratado', money(total))}${line(`${ic('gift', 12)} Presente de ${esc(gv)}`, money(sp.gift))}${line('Nossa parte', money(sp.ours))}
-         <div class="row between" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)"><b>Falta nós pagarmos</b><b class="num" style="color:${sp.leftUs > 0 ? '#a87412' : 'var(--ok)'}">${money(sp.leftUs)}</b></div>
-         <div class="row between"><b style="color:#b4467e">Falta ${esc(gv)} pagar</b><b class="num" style="color:#b4467e">${money(sp.leftGift)}</b></div>
+         <div class="row between" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)"><b>Falta nós pagarmos</b><b class="num" style="color:${sp.leftUs > 0 ? '#B42318' : 'var(--ok)'}">${money(sp.leftUs)}</b></div>
+         <div class="row between"><b style="color:#B42318">Falta ${esc(gv)} pagar</b><b class="num" style="color:#B42318">${money(sp.leftGift)}</b></div>
          <div class="small muted" style="margin-top:4px">Já pago: nós ${money(sp.paidUs)} · presente ${money(sp.paidGift)}</div>`
-      : `${line('Contratado', money(total))}${line('− Entrada', money(d.entrada))}${line('− Pagamentos', money(pays.reduce((a, x) => a + x.amount, 0)))}<div class="row between" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)"><b>A pagar</b><b class="num" style="color:${sp.leftUs > 0 ? '#a87412' : 'var(--ok)'}">${money(sp.leftUs)}</b></div>`;
+      : `${line('Contratado', money(total))}${line('− Entrada', money(d.entrada))}${line('− Pagamentos', money(pays.reduce((a, x) => a + x.amount, 0)))}<div class="row between" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)"><b>A pagar</b><b class="num" style="color:${sp.leftUs > 0 ? '#B42318' : 'var(--ok)'}">${money(sp.leftUs)}</b></div>`;
     m.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => {
       pays = pays.filter(x => x.id !== b.dataset.rm);
       const el = m.querySelector('#w-instp'); if (Number(val(m, '#w-inst')) && Number(el.value) > 0) el.value = Number(el.value) - 1;
