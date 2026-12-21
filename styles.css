@@ -110,7 +110,7 @@ h3 { font-size: 1.02rem; }
 .icon-btn:hover { background: var(--bg-soft); }
 
 label.field { display: block; }
-label.field > span { display: block; font-size: .8rem; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
+label.field > span, div.field > span { display: block; font-size: .8rem; font-weight: 600; color: var(--ink-2); margin-bottom: 6px; }
 .input, select.input, textarea.input { width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 13px; background: var(--bg-soft); outline: none; }
 .input:focus { border-color: var(--c-300); background: #fff; box-shadow: 0 0 0 4px var(--c-50); }
 textarea.input { min-height: 80px; resize: vertical; }
@@ -127,6 +127,7 @@ textarea.input { min-height: 80px; resize: vertical; }
 .pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; font-size: .74rem; font-weight: 600; }
 .pill.ok { background: #e5f4ec; color: var(--ok); }
 .pill.pend { background: #fdf2de; color: #a87412; }
+.pill.gift { background: #fbe9f3; color: #b4467e; display: inline-flex; align-items: center; gap: 4px; }
 .pill.late { background: #fbe9ec; color: var(--bad); }
 
 .switch { position: relative; width: 46px; height: 27px; flex: none; }

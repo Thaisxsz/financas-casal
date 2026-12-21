@@ -295,7 +295,7 @@ const VIEWS = {
         <div class="card"><div class="card-title"><div><h3>Fatura de ${MONTHS[Number(ym.slice(5)) - 1]}</h3><div class="small muted">vence ${dateBR(dueDateOf(c, ym))}</div></div><b class="num" style="font-size:1.3rem">${money(tot)}</b></div>
           ${c.limit ? `<div class="small muted row between"><span>Limite usado</span><span class="num">${money(used)} de ${money(c.limit)}</span></div><div class="bar" style="margin:6px 0 10px"><i style="width:${Math.min(used / c.limit * 100, 100)}%"></i></div>` : ''}
           ${txList(items, { group: false, empty: 'Nenhuma compra nesta fatura.' })}
-          <div class="row" style="margin-top:10px"><button class="btn sm line" data-act="card-edit" data-id="${c.id}">Editar cartão</button></div></div></div>`;
+          <div class="row wrap" style="margin-top:10px"><button class="btn sm" data-act="inv-import" data-id="${c.id}">${ic('file-up', 16)} Importar fatura (PDF)</button><button class="btn sm line" data-act="card-edit" data-id="${c.id}">Editar cartão</button></div></div></div>`;
     }).join('')}</div>
     <div class="section"><button class="btn ghost" data-act="card-edit">+ Novo cartão</button></div>`;
   },

@@ -137,51 +137,91 @@ function openFreela(p, id) {
   });
 }
 /* =================== casamento =================== */
+/* entrada + pagamentos registrados = já pago; contratado − já pago = a pagar */
+const wPayments = w => (w.payments || []).reduce((a, x) => a + (Number(x.amount) || 0), 0);
+const wEntrada = w => (w.entrada != null ? Number(w.entrada) || 0 : Math.max(round2((w.paid || 0) - wPayments(w)), 0));
+const wPaid = w => round2(wEntrada(w) + wPayments(w));
+const wName = w => w.supplier || w.what || 'Fornecedor';
+const isGift = w => w.payer === 'presente';
 function weddingStatus(w) {
-  const left = round2((w.total || 0) - (w.paid || 0));
-  if (w.total > 0 && left <= 0) return { k: 'pago', label: 'Pago', cls: 'ok', left: 0 };
+  const paid = wPaid(w), left = Math.max(round2((w.total || 0) - paid), 0);
+  if (isGift(w)) return { k: 'presente', label: w.giver ? `Presente de ${w.giver}` : 'Presente', cls: 'gift', left: 0, paid };
+  if (w.total > 0 && left <= 0) return { k: 'pago', label: 'Pago', cls: 'ok', left: 0, paid };
   const late = w.deadline && w.deadline < todayISO();
-  if (w.paid > 0) return { k: 'entrada', label: late ? 'Entrada paga · vencido' : 'Entrada paga', cls: late ? 'late' : 'pend', left };
-  return { k: 'falta', label: late ? 'Falta pagar · vencido' : 'Falta pagar', cls: late ? 'late' : 'pend', left };
+  if (paid > 0) return { k: 'entrada', label: late ? 'Pagando · vencido' : 'Pagando', cls: late ? 'late' : 'pend', left, paid };
+  return { k: 'falta', label: late ? 'A pagar · vencido' : 'A pagar', cls: late ? 'late' : 'pend', left, paid };
 }
+const instText = w => (w.instTotal ? `${w.instPaid || 0}/${w.instTotal} parcelas · ${(w.instPaid || 0) >= w.instTotal ? 'todas pagas' : `faltam ${w.instTotal - (w.instPaid || 0)}`}` : '');
 VIEWS.casamento = () => {
-  const items = all('casa', 'wedding').sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999'));
-  const total = sum(items, w => w.total), paid = sum(items, w => Math.min(w.paid || 0, w.total || 0)), left = round2(total - paid);
-  const next = items.find(w => weddingStatus(w).k !== 'pago' && w.deadline);
+  const items = all('casa', 'wedding').sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999') || wName(a).localeCompare(wName(b)));
+  const ours = items.filter(w => !isGift(w)), gifts = items.filter(isGift);
+  const total = sum(ours, w => w.total), paid = sum(ours, w => Math.min(wPaid(w), w.total || 0)), left = round2(total - paid);
+  const giftTotal = sum(gifts, w => w.total);
+  const next = ours.find(w => weddingStatus(w).left > 0 && w.deadline);
   return `<div class="grid g3">
-    <div class="card hero"><div class="label">${ic('rings')} Contratado</div><div class="big num">${money(total)}</div><div class="small" style="opacity:.92;margin-top:10px">${items.length} item(ns) · fora do saldo e das despesas do mês</div></div>
-    <div class="card stat"><div class="label"><span class="dot-ic">${ic('check')}</span>Já pago</div><div class="val num pos">${money(paid)}</div><div class="sub">${total ? pct(paid / total * 100) + ' do total' : '—'}</div></div>
-    <div class="card stat"><div class="label"><span class="dot-ic">${ic('hourglass')}</span>A pagar</div><div class="val num" style="color:#a87412">${money(left)}</div><div class="sub">${next ? `Próximo: ${esc(next.what)} até ${dateBR(next.deadline)}` : 'Nada pendente'}</div></div>
+    <div class="card hero"><div class="label">${ic('rings')} Contratado</div><div class="big num">${money(total)}</div><div class="small" style="opacity:.92;margin-top:10px">${ours.length} fornecedor(es) pagos pelo casal${gifts.length ? ` · ${ic('gift', 14)} ${money(giftTotal)} em presentes` : ''}</div></div>
+    <div class="card stat"><div class="label"><span class="dot-ic">${ic('check')}</span>Já pago</div><div class="val num pos">${money(paid)}</div><div class="sub">${total ? pct(paid / total * 100) + ' do contratado' : '—'}</div></div>
+    <div class="card stat"><div class="label"><span class="dot-ic">${ic('hourglass')}</span>A pagar</div><div class="val num" style="color:#a87412">${money(left)}</div><div class="sub">${next ? `Próximo: ${esc(wName(next))} até ${dateBR(next.deadline)}` : 'Nada pendente'}</div></div>
   </div>
-  <div class="card section"><div class="card-title"><h3>Itens do casamento</h3><div class="row wrap"><button class="btn sm line" data-act="wed-import">${ic('upload')} Importar planilha</button><button class="btn sm" data-act="wed-edit">+ Adicionar item</button></div></div>
-    ${items.length ? `<div class="wed-row head"><span>O que é</span><span>Fornecedor</span><span>Contratado</span><span>Já pago</span><span>A pagar</span><span>Data limite</span><span>Status</span></div>
-    ${items.map(w => { const st = weddingStatus(w); return `<div class="wed-row" data-act="wed-edit" data-id="${w.id}">
-      <b class="ellipsis">${esc(w.what)}</b><span class="w-sup ellipsis">${esc(w.supplier || '—')}</span><span class="w-tot num">${money(w.total)}</span><span class="w-paid num">${money(w.paid)}${w.instTotal ? `<div class="small muted">${w.instPaid || 0}/${w.instTotal} parcelas · ${(w.instPaid || 0) >= w.instTotal ? 'todas pagas' : `faltam ${w.instTotal - (w.instPaid || 0)}`}</div>` : ''}</span>
-      <b class="num" style="color:${st.left > 0 ? '#a87412' : 'var(--ok)'}">${money(st.left)}</b><span class="w-date">${w.deadline ? dateBR(w.deadline) : '—'}</span>
-      <span class="row" style="gap:6px;justify-content:flex-end"><span class="pill ${st.cls}">${st.label}</span>${st.k !== 'pago' ? `<button class="btn sm" data-act="wed-pay" data-id="${w.id}">Pagar</button>` : ''}</span></div>`; }).join('')}`
-    : `<div class="empty"><div class="e-ic">${ic('rings')}</div>Adicione os itens do casamento um a um ou importe a planilha de vocês.<br><span class="small">Os valores daqui não entram no saldo nem nas despesas do mês da tela inicial.</span></div>`}
+  <div class="card section"><div class="card-title"><h3>Fornecedores</h3><div class="row wrap"><button class="btn sm line" data-act="wed-import">${ic('upload')} Importar planilha</button><button class="btn sm" data-act="wed-edit">+ Adicionar fornecedor</button></div></div>
+    ${items.length ? `<div class="wed-row head"><span>Fornecedor</span><span>Descrição</span><span>Contratado</span><span>Já pago</span><span>A pagar</span><span>Data limite</span><span>Status</span></div>
+    ${items.map(w => { const st = weddingStatus(w), it = instText(w); return `<div class="wed-row" data-act="wed-edit" data-id="${w.id}">
+      <b class="ellipsis">${esc(wName(w))}</b><span class="w-sup ellipsis">${esc(w.supplier ? (w.what || '—') : '—')}</span><span class="w-tot num">${money(w.total)}</span><span class="w-paid num">${isGift(w) ? '—' : money(st.paid)}${it ? `<div class="small muted">${it}</div>` : ''}</span>
+      <b class="num" style="color:${st.left > 0 ? '#a87412' : 'var(--ok)'}">${isGift(w) ? '—' : money(st.left)}</b><span class="w-date">${w.deadline ? dateBR(w.deadline) : '—'}</span>
+      <span class="row" style="gap:6px;justify-content:flex-end"><span class="pill ${st.cls}">${isGift(w) ? ic('gift', 13) + ' ' : ''}${esc(st.label)}</span>${st.left > 0 ? `<button class="btn sm" data-act="wed-pay" data-id="${w.id}">Pagar</button>` : ''}</span></div>`; }).join('')}`
+    : `<div class="empty"><div class="e-ic">${ic('rings')}</div>Adicione os fornecedores do casamento um a um ou importe a planilha de vocês.<br><span class="small">Os valores daqui não entram no saldo nem nas despesas do mês da tela inicial.</span></div>`}
   </div>`;
 };
 function openWedding(id) {
-  const w = id ? getItem('casa', 'wedding', id) : { what: '', supplier: '', total: 0, paid: 0, deadline: '', notes: '', payments: [] };
-  const m = openModal(`${modalHead(id ? 'Item do casamento' : 'Novo item do casamento')}<div class="modal-body stack"><div class="fields">
-    <label class="field full"><span>O que é</span><input class="input" id="w-what" value="${esc(w.what)}" placeholder="Ex.: Buffet, fotógrafo, vestido"></label>
-    <label class="field full"><span>Fornecedor</span><input class="input" id="w-sup" value="${esc(w.supplier || '')}"></label>
-    <label class="field"><span>Contratado</span>${moneyField('w-total', w.total)}</label>
-    <label class="field"><span>Já pago</span>${moneyField('w-paid', w.paid)}</label>
-    <label class="field"><span>Parcelado em (nº de parcelas)</span><input class="input" type="number" min="0" id="w-inst" value="${w.instTotal || ''}" placeholder="À vista"></label>
-    <label class="field"><span>Parcelas já pagas</span><input class="input" type="number" min="0" id="w-instp" value="${w.instPaid || ''}" placeholder="0"></label>
-    <label class="field"><span>A pagar</span><div class="input num" id="w-left" style="background:#fff">${money(Math.max((w.total || 0) - (w.paid || 0), 0))}</div></label>
+  const w = id ? getItem('casa', 'wedding', id) : { what: '', supplier: '', total: 0, entrada: 0, deadline: '', notes: '', payments: [], payer: 'casal' };
+  let pays = (w.payments || []).map(x => ({ id: x.id || uid(), ...x })), payer = w.payer || 'casal';
+  const m = openModal(`${modalHead(id ? esc(wName(w)) : 'Novo fornecedor')}<div class="modal-body stack"><div class="fields">
+    <label class="field full"><span>Fornecedor</span><input class="input" id="w-sup" value="${esc(w.supplier || '')}" placeholder="Ex.: Buffet Sabor & Arte"></label>
+    <label class="field full"><span>Descrição</span><input class="input" id="w-what" value="${esc(w.what || '')}" placeholder="Ex.: Buffet, fotógrafo, vestido"></label>
+    <div class="field full"><span>Quem paga</span><div class="seg" id="w-payer"><button type="button" data-v="casal">${ic('users', 16)} O casal</button><button type="button" data-v="presente">${ic('gift', 16)} Ganhamos de presente</button></div></div>
+    <label class="field full" id="w-giver-f"><span>Presente de quem?</span><input class="input" id="w-giver" value="${esc(w.giver || '')}" placeholder="Ex.: Pais da noiva, tia Maria"></label>
+    <label class="field"><span>Contratado (valor total)</span>${moneyField('w-total', w.total)}</label>
+    <label class="field w-c"><span>Entrada</span>${moneyField('w-ent', wEntrada(w))}</label>
+    <label class="field w-c"><span>Parcelado em (nº de parcelas)</span><input class="input" type="number" min="0" id="w-inst" value="${w.instTotal || ''}" placeholder="À vista"></label>
+    <label class="field w-c"><span>Parcelas já pagas</span><input class="input" type="number" min="0" id="w-instp" value="${w.instPaid || ''}" placeholder="0"></label>
     <label class="field"><span>Data limite de pagamento</span><input class="input" type="date" id="w-date" value="${w.deadline || ''}"></label>
     <label class="field full"><span>Observações</span><input class="input" id="w-notes" value="${esc(w.notes || '')}" placeholder="Opcional"></label></div>
-    ${w.payments?.length ? `<div><div class="small muted" style="font-weight:600;margin-bottom:6px">Pagamentos registrados</div>${w.payments.map(x => `<div class="row between small" style="padding:4px 0"><span>${dateBR(x.date)}</span><b class="num">${money(x.amount)}</b></div>`).join('')}</div>` : ''}</div>
+    <div class="w-c card" style="background:var(--c-50);box-shadow:none;padding:14px">
+      <div class="row between" style="margin-bottom:6px"><b>Pagamentos ao fornecedor</b><span class="small muted" id="w-instinfo"></span></div>
+      <div id="w-pays"></div>
+      <div class="row wrap" style="gap:8px;margin-top:8px;align-items:flex-end"><label class="field grow" style="min-width:130px"><span>Valor</span>${moneyField('w-pv', '')}</label><label class="field"><span>Data</span><input class="input" type="date" id="w-pd" value="${todayISO()}"></label><button type="button" class="btn sm" id="w-padd">+ Adicionar</button></div>
+      <div id="w-sum" style="margin-top:12px"></div></div></div>
     <div class="modal-foot">${id ? '<button class="btn danger" id="w-del" style="margin-right:auto">Excluir</button>' : ''}<button class="btn line" data-act="close">Cancelar</button><button class="btn" id="w-ok">Salvar</button></div>`);
-  const upd = () => { m.querySelector('#w-left').textContent = money(Math.max(parseMoney(val(m, '#w-total')) - parseMoney(val(m, '#w-paid')), 0)); };
-  m.querySelector('#w-total').addEventListener('input', upd); m.querySelector('#w-paid').addEventListener('input', upd);
-  m.querySelector('#w-del')?.addEventListener('click', () => confirmModal(`Excluir “${esc(w.what)}”?`, 'Excluir', () => del('casa', 'wedding', id)));
+  const draw = () => {
+    m.querySelectorAll('#w-payer button').forEach(b => b.classList.toggle('active', b.dataset.v === payer));
+    m.querySelector('#w-giver-f').style.display = payer === 'presente' ? '' : 'none';
+    m.querySelectorAll('.w-c').forEach(el => { el.style.display = payer === 'presente' ? 'none' : ''; });
+    const total = parseMoney(val(m, '#w-total')), ent = parseMoney(val(m, '#w-ent')), pp = pays.reduce((a, x) => a + x.amount, 0), left = Math.max(round2(total - ent - pp), 0);
+    m.querySelector('#w-pays').innerHTML = pays.length ? pays.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => `<div class="row between small" style="padding:6px 0;border-bottom:1px solid var(--line)"><span>${dateBR(x.date)}</span><span class="row" style="gap:8px"><b class="num">${money(x.amount)}</b><button type="button" class="icon-btn" data-rm="${x.id}" aria-label="Remover">${ic('x', 16)}</button></span></div>`).join('') : '<div class="small muted">Nenhum pagamento além da entrada.</div>';
+    const it = Number(val(m, '#w-inst')) || 0, ip = Number(val(m, '#w-instp')) || 0;
+    m.querySelector('#w-instinfo').textContent = it ? `${Math.min(ip, it)}/${it} parcelas · ${ip >= it ? 'todas pagas' : `faltam ${it - ip}`}` : '';
+    m.querySelector('#w-sum').innerHTML = `<div class="row between small"><span>Contratado</span><span class="num">${money(total)}</span></div><div class="row between small"><span>− Entrada</span><span class="num">${money(ent)}</span></div><div class="row between small"><span>− Pagamentos</span><span class="num">${money(pp)}</span></div><div class="row between" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)"><b>A pagar</b><b class="num" style="color:${left > 0 ? '#a87412' : 'var(--ok)'}">${money(left)}</b></div>`;
+    m.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => {
+      pays = pays.filter(x => x.id !== b.dataset.rm);
+      const el = m.querySelector('#w-instp'); if (Number(val(m, '#w-inst')) && Number(el.value) > 0) el.value = Number(el.value) - 1;
+      draw();
+    }));
+  };
+  m.querySelectorAll('#w-payer button').forEach(b => b.addEventListener('click', () => { payer = b.dataset.v; draw(); }));
+  ['#w-total', '#w-ent', '#w-inst', '#w-instp'].forEach(s => m.querySelector(s).addEventListener('input', draw));
+  m.querySelector('#w-padd').addEventListener('click', () => {
+    const amount = parseMoney(val(m, '#w-pv')); if (!(amount > 0)) return toast('Informe o valor pago');
+    pays.push({ id: uid(), date: val(m, '#w-pd') || todayISO(), amount });
+    const it = Number(val(m, '#w-inst')) || 0, el = m.querySelector('#w-instp'); if (it && (Number(el.value) || 0) < it) el.value = (Number(el.value) || 0) + 1;
+    m.querySelector('#w-pv').value = ''; draw();
+  });
+  draw();
+  m.querySelector('#w-del')?.addEventListener('click', () => confirmModal(`Excluir “${esc(wName(w))}”?`, 'Excluir', () => del('casa', 'wedding', id)));
   m.querySelector('#w-ok').addEventListener('click', () => {
-    const what = val(m, '#w-what').trim(); if (!what) return toast('Diga o que é o item');
-    put('casa', 'wedding', { ...w, what, supplier: val(m, '#w-sup').trim(), total: parseMoney(val(m, '#w-total')), paid: parseMoney(val(m, '#w-paid')), instTotal: Number(val(m, '#w-inst')) || 0, instPaid: Math.min(Number(val(m, '#w-instp')) || 0, Number(val(m, '#w-inst')) || Infinity), deadline: val(m, '#w-date'), notes: val(m, '#w-notes').trim() });
+    const supplier = val(m, '#w-sup').trim(), what = val(m, '#w-what').trim();
+    if (!supplier && !what) return toast('Informe o fornecedor');
+    const entrada = parseMoney(val(m, '#w-ent')), it = Number(val(m, '#w-inst')) || 0;
+    put('casa', 'wedding', { ...w, supplier, what, payer, giver: payer === 'presente' ? val(m, '#w-giver').trim() : '', total: parseMoney(val(m, '#w-total')), entrada, payments: pays, paid: round2(entrada + pays.reduce((a, x) => a + x.amount, 0)), instTotal: it, instPaid: Math.min(Number(val(m, '#w-instp')) || 0, it || Infinity), deadline: val(m, '#w-date'), notes: val(m, '#w-notes').trim() });
     closeModal(); render();
   });
 }
@@ -189,17 +229,18 @@ function openWeddingPay(id) {
   const w = getItem('casa', 'wedding', id), st = weddingStatus(w);
   const remainingInst = w.instTotal ? Math.max(w.instTotal - (w.instPaid || 0), 0) : 0;
   const suggest = remainingInst ? round2(st.left / remainingInst) : st.left;
-  const m = openModal(`${modalHead(`Pagar · ${esc(w.what)}`)}<div class="modal-body stack">
+  const m = openModal(`${modalHead(`Pagar · ${esc(wName(w))}`)}<div class="modal-body stack">
     ${remainingInst ? `<div class="confirm-banner">Parcela ${(w.instPaid || 0) + 1} de ${w.instTotal} · faltam ${remainingInst}</div>` : ''}
     ${moneyField('wp-amount', suggest, { big: true })}
     <label class="field"><span>Data do pagamento</span><input class="input" type="date" id="wp-date" value="${todayISO()}"></label>
     ${remainingInst ? `<label class="row small"><input type="checkbox" id="wp-inst" checked> Contar como 1 parcela paga</label>` : ''}
-    <p class="small muted">A pagar: ${money(st.left)}. Este pagamento fica só na aba Casamento e não mexe no saldo da casa.</p></div>
+    <p class="small muted">A pagar a este fornecedor: ${money(st.left)}. O pagamento fica só na aba Casamento e não mexe no saldo da casa.</p></div>
     <div class="modal-foot"><button class="btn line" data-act="close">Cancelar</button><button class="btn" id="wp-ok">Registrar pagamento</button></div>`, { sm: true });
   m.querySelector('#wp-ok').addEventListener('click', () => {
     const amount = parseMoney(val(m, '#wp-amount')); if (!(amount > 0)) return toast('Informe o valor');
     const addInst = m.querySelector('#wp-inst')?.checked ? 1 : 0;
-    put('casa', 'wedding', { ...w, paid: round2((w.paid || 0) + amount), instPaid: (w.instPaid || 0) + addInst, payments: [...(w.payments || []), { date: val(m, '#wp-date'), amount }] });
+    const payments = [...(w.payments || []), { id: uid(), date: val(m, '#wp-date'), amount }];
+    put('casa', 'wedding', { ...w, entrada: wEntrada(w), payments, paid: round2(wEntrada(w) + payments.reduce((a, x) => a + x.amount, 0)), instPaid: (w.instPaid || 0) + addInst });
     closeModal(); toast('Pagamento registrado'); render();
   });
 }
@@ -258,8 +299,8 @@ function rowsToWedding(rows) {
     const iv = g(r, col.inst), m = iv.match(/(\d+)\s*(?:\/|de)\s*(\d+)/);
     if (m) { instPaid = Number(m[1]); instTotal = Number(m[2]); } else if (/^\s*\d+\s*x?\s*$/i.test(iv)) instTotal = parseInt(iv);
     if (col.instPaid >= 0) instPaid = parseInt(g(r, col.instPaid)) || instPaid;
-    return { what: g(r, col.what).trim(), supplier: g(r, col.supplier).trim(), total, paid, deadline: parseDateBR(g(r, col.deadline)), instTotal, instPaid: Math.min(instPaid, instTotal || instPaid), payments: [] };
-  }).filter(w => w.what && (w.total > 0 || w.paid > 0));
+    return { what: g(r, col.what).trim(), supplier: g(r, col.supplier).trim(), total, paid, entrada: paid, payer: 'casal', deadline: parseDateBR(g(r, col.deadline)), instTotal, instPaid: Math.min(instPaid, instTotal || instPaid), payments: [] };
+  }).filter(w => (w.what || w.supplier) && (w.total > 0 || w.paid > 0));
 }
 /* leitor de .xlsx sem bibliotecas: zip + DecompressionStream + XML */
 async function unzipEntries(buf) {
@@ -321,7 +362,7 @@ async function readXlsx(file) {
 function openWeddingImport() {
   let parsed = [];
   const m = openModal(`${modalHead('Importar planilha do casamento')}<div class="modal-body stack">
-    <p class="small muted">Envie o PDF com os fornecedores, ou, no Excel ou no Google Planilhas, Envie a planilha do Excel (.xlsx), o PDF dos fornecedores ou um .csv. Também dá para copiar as células e colar abaixo. As colunas são reconhecidas pelo nome: <b>O que é, Fornecedor, Contratado, Já pago, A pagar, Parcelas (ex.: 3/10), Data limite</b>.</p>
+    <p class="small muted">Envie o PDF com os fornecedores, ou, no Excel ou no Google Planilhas, Envie a planilha do Excel (.xlsx), o PDF dos fornecedores ou um .csv. Também dá para copiar as células e colar abaixo. As colunas são reconhecidas pelo nome: <b>Fornecedor, Descrição, Contratado, Entrada/Já pago, A pagar, Parcelas (ex.: 3/10), Data limite</b>.</p>
     <div class="row wrap"><label class="btn sm">${ic('file-spreadsheet', 18)} Planilha Excel (.xlsx)<input type="file" id="wi-xlsx" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden></label><label class="btn sm line">${ic('file-up', 18)} Importar PDF<input type="file" id="wi-pdf" accept="application/pdf,.pdf" hidden></label><label class="btn sm line">${ic('file-text', 18)} Arquivo CSV<input type="file" id="wi-file" accept=".csv,.tsv,.txt,text/csv" hidden></label></div>
     <textarea class="input" id="wi-text" rows="7" placeholder="O que é;Fornecedor;Valor total;Entrada;Data limite&#10;Buffet;Sabor & Arte;25.000,00;5.000,00;10/05/2027"></textarea>
     <div id="wi-prev" class="small"></div></div>
@@ -330,7 +371,7 @@ function openWeddingImport() {
     parsed = rowsToWedding(parseTable(val(m, '#wi-text')));
     m.querySelector('#wi-ok').disabled = !parsed.length;
     m.querySelector('#wi-ok').textContent = parsed.length ? `Importar ${parsed.length} item(ns)` : 'Importar';
-    m.querySelector('#wi-prev').innerHTML = parsed.length ? `<table class="simple"><tr><th>O que é</th><th>Fornecedor</th><th>Contratado</th><th>Já pago</th><th>Parcelas</th><th>Data</th></tr>${parsed.slice(0, 8).map(w => `<tr><td>${esc(w.what)}</td><td>${esc(w.supplier)}</td><td class="num">${money(w.total)}</td><td class="num">${money(w.paid)}</td><td>${w.instTotal ? `${w.instPaid}/${w.instTotal}` : '—'}</td><td>${w.deadline ? dateBR(w.deadline) : '—'}</td></tr>`).join('')}</table>${parsed.length > 8 ? `<div class="muted">e mais ${parsed.length - 8}…</div>` : ''}` : (val(m, '#wi-text').trim() ? '<span class="neg">Não encontrei itens com valor. Confira se há uma coluna com o valor total.</span>' : '');
+    m.querySelector('#wi-prev').innerHTML = parsed.length ? `<table class="simple"><tr><th>Fornecedor</th><th>Descrição</th><th>Contratado</th><th>Já pago</th><th>Parcelas</th><th>Data</th></tr>${parsed.slice(0, 8).map(w => `<tr><td>${esc(w.supplier || w.what)}</td><td>${esc(w.supplier ? w.what : '')}</td><td class="num">${money(w.total)}</td><td class="num">${money(w.paid)}</td><td>${w.instTotal ? `${w.instPaid}/${w.instTotal}` : '—'}</td><td>${w.deadline ? dateBR(w.deadline) : '—'}</td></tr>`).join('')}</table>${parsed.length > 8 ? `<div class="muted">e mais ${parsed.length - 8}…</div>` : ''}` : (val(m, '#wi-text').trim() ? '<span class="neg">Não encontrei itens com valor. Confira se há uma coluna com o valor total.</span>' : '');
   };
   m.querySelector('#wi-text').addEventListener('input', prev);
   m.querySelector('#wi-file').addEventListener('change', async e => {
@@ -412,6 +453,7 @@ function openNewStore(onDone, existing) {
 }
 
 Object.assign(ACTIONS, {
+  'inv-import': d => openInvoiceImport(d.id),
   'freela-new': () => openFreela(UI.profile),
   'freela-edit': d => openFreela(UI.profile, d.id),
   'all-tx': () => { UI.allTx = !UI.allTx; render(); },
@@ -520,3 +562,91 @@ Object.assign(ACTIONS, {
   'cat-new': () => openCategory(UI.profile, null, () => render()),
   'cat-edit': d => openCategory(UI.profile, getItem(UI.profile, 'cats', d.id), () => render()),
 });
+
+/* =================== fatura do cartão em PDF =================== */
+const MES_ABBR = { jan: 1, fev: 2, mar: 3, abr: 4, mai: 5, jun: 6, jul: 7, ago: 8, set: 9, out: 10, nov: 11, dez: 12 };
+const INV_SKIP = /(pagamento (recebido|efetuado)|pagamento de fatura|pagto|saldo|total|limite|credito de|estorno|encargos? de|juros de mora|vencimento|fatura anterior|resumo|minimo)/;
+function parseInvoiceLines(lines, invYm) {
+  const [iy, im] = invYm.split('-').map(Number), out = [];
+  for (const raw of lines) {
+    let s = raw.replace(/\s+/g, ' ').trim(), day, mon, year;
+    let m = s.match(/^(\d{1,2})\s*[\/.\-]\s*(\d{1,2})(?:\s*[\/.\-]\s*(\d{2,4}))?\b/);
+    if (m) { day = +m[1]; mon = +m[2]; year = m[3] ? (+m[3] < 100 ? 2000 + +m[3] : +m[3]) : null; }
+    else if ((m = norm(s).match(/^(\d{1,2})\s*(?:de\s+)?(jan|fev|mar|abr|mai|jun|jul|ago|set|out|nov|dez)[a-z]*\.?(?:\s*(?:de\s+)?(\d{4}))?\b/))) { day = +m[1]; mon = MES_ABBR[m[2]]; year = m[3] ? +m[3] : null; }
+    if (!m || !(day >= 1 && day <= 31 && mon >= 1 && mon <= 12)) continue;
+    let rest = s.slice(m[0].length);
+    const monies = [...rest.matchAll(/(-\s*)?(?:R\$\s*)?(\d{1,3}(?:\.\d{3})*,\d{2})(\s*-)?/g)];
+    if (!monies.length) continue;
+    const last = monies[monies.length - 1];
+    if (last[1] || last[3]) continue; // crédito / estorno
+    const amount = parseMoney(last[2]); if (!(amount > 0)) continue;
+    rest = rest.slice(0, last.index) + rest.slice(last.index + last[0].length);
+    rest = rest.replace(/R\$\s*$/, '').replace(/\b(US\$|USD)\s*[\d.,]+/g, '');
+    let k = 0, n = 0;
+    const pm = rest.match(/(?:parc(?:ela)?\.?\s*)?\b(\d{1,2})\s*(?:\/|de)\s*(\d{1,2})\b/i);
+    if (pm && +pm[1] >= 1 && +pm[2] >= 2 && +pm[1] <= +pm[2] && +pm[2] <= 48) { k = +pm[1]; n = +pm[2]; rest = rest.replace(pm[0], ' '); }
+    const desc = rest.replace(/\s+-\s*$/, '').replace(/\s{2,}/g, ' ').trim();
+    if (!desc || INV_SKIP.test(norm(desc))) continue;
+    if (!year) year = mon > im ? iy - 1 : iy;
+    out.push({ date: `${year}-${pad(mon)}-${pad(Math.min(day, daysIn(`${year}-${pad(mon)}`)))}`, desc, amount, k, n });
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date) || a.desc.localeCompare(b.desc));
+}
+const invKey = (desc, amount, n) => `${norm(desc).replace(/[^a-z0-9]/g, '')}|${round2(amount)}|${n || 1}`;
+function openInvoiceImport(cardId) {
+  const card = cardById(cardId), p = card.owner;
+  const cats = [...expCats(p), { id: 'outros', name: 'Outros (classificar depois)' }], fallback = 'outros';
+  let rows = [], ym = UI.month;
+  const m = openModal(`${modalHead(`Importar fatura · ${esc(card.name)}`)}<div class="modal-body stack">
+    <p class="small muted">Escolha o mês da fatura e envie o PDF do banco. As compras aparecem por data; confira as categorias antes de importar. Compras parceladas (ex.: 03/10) são lançadas nesta fatura e nas próximas, até a última parcela. Pagamentos e estornos ficam de fora.</p>
+    <div class="row wrap" style="gap:10px;align-items:flex-end"><label class="field"><span>Fatura de</span><input class="input" type="month" id="iv-ym" value="${ym}"></label><label class="btn sm">${ic('file-up', 18)} Escolher PDF da fatura<input type="file" id="iv-pdf" accept="application/pdf,.pdf" hidden></label></div>
+    <div id="iv-prev" class="small"></div></div>
+    <div class="modal-foot"><button class="btn line" data-act="close">Cancelar</button><button class="btn" id="iv-ok" disabled>Importar</button></div>`);
+  const existing = () => all(p, 'tx').filter(t => t.payment === cardId && t.importKey);
+  const draw = () => {
+    const sel = rows.filter(r => r.on), future = sum(sel, r => (r.n ? r.n - r.k : 0));
+    m.querySelector('#iv-ok').disabled = !sel.length;
+    m.querySelector('#iv-ok').textContent = sel.length ? `Importar ${sel.length} compra(s)${future ? ` + ${future} parcela(s) futuras` : ''}` : 'Importar';
+    m.querySelector('#iv-prev').innerHTML = rows.length ? `<div class="row between" style="margin-bottom:6px"><b>${rows.length} compra(s) · ${money(sum(rows, r => r.amount))}</b><span class="muted">Selecionadas: ${money(sum(sel, r => r.amount))}</span></div>
+      <div class="stack" style="gap:0;max-height:52vh;overflow:auto">${rows.map((r, i) => `<div class="row" style="gap:8px;padding:7px 0;border-bottom:1px solid var(--line);${r.on ? '' : 'opacity:.5'}">
+        <input type="checkbox" data-i="${i}" class="iv-on" ${r.on ? 'checked' : ''}>
+        <span style="width:44px" class="muted">${dateBR(r.date).slice(0, 5)}</span>
+        <span class="grow ellipsis"><b>${esc(r.desc)}</b>${r.n ? ` <span class="pill pend">${r.k}/${r.n}</span>` : ''}${r.dup ? ' <span class="muted">· já lançada</span>' : ''}</span>
+        <select class="input" data-i="${i}" style="width:auto;padding:6px 8px;font-size:.85rem">${cats.map(c => `<option value="${c.id}" ${c.id === r.category ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select>
+        <b class="num" style="min-width:86px;text-align:right">${money(r.amount)}</b></div>`).join('')}</div>` : '';
+    m.querySelectorAll('.iv-on').forEach(el => el.addEventListener('change', () => { rows[+el.dataset.i].on = el.checked; draw(); }));
+    m.querySelectorAll('select[data-i]').forEach(el => el.addEventListener('change', () => { rows[+el.dataset.i].category = el.value; }));
+  };
+  const parse = lines => {
+    ym = val(m, '#iv-ym') || UI.month;
+    const ex = existing();
+    rows = parseInvoiceLines(lines, ym).map(r => {
+      const g = parseVoice(r.desc, p), key = invKey(r.desc, r.amount, r.n);
+      const dup = ex.some(t => t.importKey === key && t.invoice === ym && (!r.n || t.inst?.k === r.k));
+      return { ...r, key, dup, on: !dup, category: g.category !== 'manutencao' && cats.some(c => c.id === g.category) ? g.category : fallback, store: g.store || '' };
+    });
+    if (!rows.length) m.querySelector('#iv-prev').innerHTML = '<span class="neg">Não encontrei compras neste PDF. Se for uma fatura escaneada (foto), lance as compras pelo botão +.</span>';
+    else draw();
+  };
+  let lastLines = null;
+  m.querySelector('#iv-ym').addEventListener('change', () => { if (lastLines) parse(lastLines); });
+  m.querySelector('#iv-pdf').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    m.querySelector('#iv-prev').innerHTML = '<span class="muted">Lendo a fatura…</span>';
+    try { lastLines = await pdfLines(f); parse(lastLines); }
+    catch (err) { console.warn(err); m.querySelector('#iv-prev').innerHTML = '<span class="neg">Não consegui abrir este PDF. Se ele tiver senha, salve uma cópia sem senha e tente de novo.</span>'; }
+  });
+  m.querySelector('#iv-ok').addEventListener('click', () => {
+    let count = 0;
+    rows.filter(r => r.on).forEach(r => {
+      const base = { type: 'despesa', category: r.category, desc: r.desc, store: r.store, payment: cardId, by: UI.profile, importKey: r.key, sub: r.category === 'alimentacao' ? 'Supermercado' : undefined };
+      if (!r.n) { put(p, 'tx', { ...base, id: uid(), amount: r.amount, date: r.date, invoice: ym, inst: null }); count++; return; }
+      const group = uid();
+      for (let j = r.k; j <= r.n; j++) {
+        put(p, 'tx', { ...base, id: uid(), amount: r.amount, date: addMonthsToDate(r.date, j - r.k), invoice: addMonths(ym, j - r.k), inst: { k: j, n: r.n, group } });
+        count++;
+      }
+    });
+    closeModal(); toast(`${count} lançamento(s) importado(s)`); render();
+  });
+}
