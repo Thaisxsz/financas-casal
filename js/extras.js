@@ -143,64 +143,101 @@ const wEntrada = w => (w.entrada != null ? Number(w.entrada) || 0 : Math.max(rou
 const wPaid = w => round2(wEntrada(w) + wPayments(w));
 const wName = w => w.supplier || w.what || 'Fornecedor';
 const isGift = w => w.payer === 'presente';
+const giverName = w => w.giver || 'Presente';
+/* parte do presente: quanto quem dá vai cobrir; o resto é do casal */
+const wGift = w => (isGift(w) ? Math.min(Math.max(w.giftAmount != null ? Number(w.giftAmount) || 0 : (w.total || 0), 0), w.total || 0) : 0);
+const paidBy = (w, who) => round2((((w.entradaBy || 'casal') === who) ? wEntrada(w) : 0) + (w.payments || []).filter(x => (x.by || 'casal') === who).reduce((a, x) => a + (Number(x.amount) || 0), 0));
+function weddingSplit(w) {
+  const gift = wGift(w), ours = round2((w.total || 0) - gift);
+  const paidUs = paidBy(w, 'casal'), paidGift = paidBy(w, 'presente');
+  return { gift, ours, paidUs, paidGift, leftUs: Math.max(round2(ours - paidUs), 0), leftGift: Math.max(round2(gift - paidGift), 0) };
+}
 function weddingStatus(w) {
-  const paid = wPaid(w), left = Math.max(round2((w.total || 0) - paid), 0);
-  if (isGift(w)) return { k: 'presente', label: w.giver ? `Presente de ${w.giver}` : 'Presente', cls: 'gift', left: 0, paid };
-  if (w.total > 0 && left <= 0) return { k: 'pago', label: 'Pago', cls: 'ok', left: 0, paid };
+  const sp = weddingSplit(w), paid = wPaid(w), left = sp.leftUs;
+  const giftLbl = isGift(w) ? (sp.gift >= (w.total || 0) ? `Presente de ${giverName(w)}` : `Parte presente de ${giverName(w)}`) : '';
+  if (w.total > 0 && sp.leftUs <= 0 && sp.leftGift <= 0) return { k: 'pago', label: giftLbl ? `Pago · ${giftLbl.toLowerCase()}` : 'Pago', cls: 'ok', left, paid, sp, giftLbl };
   const late = w.deadline && w.deadline < todayISO();
-  if (paid > 0) return { k: 'entrada', label: late ? 'Pagando · vencido' : 'Pagando', cls: late ? 'late' : 'pend', left, paid };
-  return { k: 'falta', label: late ? 'A pagar · vencido' : 'A pagar', cls: late ? 'late' : 'pend', left, paid };
+  if (!sp.leftUs && sp.leftGift) return { k: 'presente', label: giftLbl, cls: 'gift', left, paid, sp, giftLbl };
+  if (paid > 0) return { k: 'entrada', label: late ? 'Pagando · vencido' : 'Pagando', cls: late ? 'late' : 'pend', left, paid, sp, giftLbl };
+  return { k: 'falta', label: late ? 'A pagar · vencido' : 'A pagar', cls: late ? 'late' : 'pend', left, paid, sp, giftLbl };
 }
 const instText = w => (w.instTotal ? `${w.instPaid || 0}/${w.instTotal} parcelas · ${(w.instPaid || 0) >= w.instTotal ? 'todas pagas' : `faltam ${w.instTotal - (w.instPaid || 0)}`}` : '');
 VIEWS.casamento = () => {
   const items = all('casa', 'wedding').sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999') || wName(a).localeCompare(wName(b)));
-  const ours = items.filter(w => !isGift(w)), gifts = items.filter(isGift);
-  const total = sum(ours, w => w.total), paid = sum(ours, w => Math.min(wPaid(w), w.total || 0)), left = round2(total - paid);
-  const giftTotal = sum(gifts, w => w.total);
-  const next = ours.find(w => weddingStatus(w).left > 0 && w.deadline);
-  return `<div class="grid g3">
-    <div class="card hero"><div class="label">${ic('rings')} Contratado</div><div class="big num">${money(total)}</div><div class="small" style="opacity:.92;margin-top:10px">${ours.length} fornecedor(es) pagos pelo casal${gifts.length ? ` · ${ic('gift', 14)} ${money(giftTotal)} em presentes` : ''}</div></div>
-    <div class="card stat"><div class="label"><span class="dot-ic">${ic('check')}</span>Já pago</div><div class="val num pos">${money(paid)}</div><div class="sub">${total ? pct(paid / total * 100) + ' do contratado' : '—'}</div></div>
-    <div class="card stat"><div class="label"><span class="dot-ic">${ic('hourglass')}</span>A pagar</div><div class="val num" style="color:#a87412">${money(left)}</div><div class="sub">${next ? `Próximo: ${esc(wName(next))} até ${dateBR(next.deadline)}` : 'Nada pendente'}</div></div>
+  const sps = items.map(weddingSplit);
+  const total = sum(items, w => w.total), giftTot = sum(sps, x => x.gift), oursTot = round2(total - giftTot);
+  const paidUs = sum(sps, x => Math.min(x.paidUs, x.ours)), paidGift = sum(sps, x => Math.min(x.paidGift, x.gift));
+  const leftUs = sum(sps, x => x.leftUs), leftGift = sum(sps, x => x.leftGift);
+  const next = items.find(w => weddingStatus(w).left > 0 && w.deadline);
+  const stat = (icon, label, v, color, sub) => `<div class="card stat"><div class="label"><span class="dot-ic">${ic(icon)}</span>${label}</div><div class="val num" style="color:${color}">${money(v)}</div><div class="sub">${sub}</div></div>`;
+  return `<div class="grid g3 wed-top">
+    <div class="card hero"><div class="label">${ic('rings')} Total do casamento</div><div class="big num">${money(total)}</div><div class="small" style="opacity:.92;margin-top:10px">Parte dos noivos ${money(oursTot)}${giftTot ? ` · ${ic('gift', 14)} presentes ${money(giftTot)}` : ''}</div></div>
+    ${stat('check', 'Já pago pelos noivos', paidUs, 'var(--ok)', oursTot ? pct(paidUs / oursTot * 100) + ' da nossa parte' : '—')}
+    ${stat('gift', 'Já pago por presentes', paidGift, '#b4467e', giftTot ? pct(paidGift / giftTot * 100) + ' dos presentes' : 'Nenhum presente ainda')}
+  </div>
+  <div class="grid g2 section">
+    ${stat('hourglass', 'Falta os noivos pagarem', leftUs, '#a87412', next ? `Próximo: ${esc(wName(next))} até ${dateBR(next.deadline)}` : 'Nada pendente')}
+    ${stat('gift', 'Falta quem deu presente pagar', leftGift, '#b4467e', leftGift ? items.filter(w => weddingSplit(w).leftGift > 0).map(w => `${esc(giverName(w))}: ${money(weddingSplit(w).leftGift)}`).slice(0, 3).join(' · ') : 'Nada pendente')}
   </div>
   <div class="card section"><div class="card-title"><h3>Fornecedores</h3><div class="row wrap"><button class="btn sm line" data-act="wed-import">${ic('upload')} Importar planilha</button><button class="btn sm" data-act="wed-edit">+ Adicionar fornecedor</button></div></div>
     ${items.length ? `<div class="wed-row head"><span>Fornecedor</span><span>Descrição</span><span>Contratado</span><span>Já pago</span><span>A pagar</span><span>Data limite</span><span>Status</span></div>
-    ${items.map(w => { const st = weddingStatus(w), it = instText(w); return `<div class="wed-row" data-act="wed-edit" data-id="${w.id}">
-      <b class="ellipsis">${esc(wName(w))}</b><span class="w-sup ellipsis">${esc(w.supplier ? (w.what || '—') : '—')}</span><span class="w-tot num">${money(w.total)}</span><span class="w-paid num">${isGift(w) ? '—' : money(st.paid)}${it ? `<div class="small muted">${it}</div>` : ''}</span>
-      <b class="num" style="color:${st.left > 0 ? '#a87412' : 'var(--ok)'}">${isGift(w) ? '—' : money(st.left)}</b><span class="w-date">${w.deadline ? dateBR(w.deadline) : '—'}</span>
-      <span class="row" style="gap:6px;justify-content:flex-end"><span class="pill ${st.cls}">${isGift(w) ? ic('gift', 13) + ' ' : ''}${esc(st.label)}</span>${st.left > 0 ? `<button class="btn sm" data-act="wed-pay" data-id="${w.id}">Pagar</button>` : ''}</span></div>`; }).join('')}`
+    ${items.map(w => { const st = weddingStatus(w), sp = st.sp, it = instText(w); return `<div class="wed-row" data-act="wed-edit" data-id="${w.id}">
+      <b class="ellipsis">${esc(wName(w))}</b><span class="w-sup ellipsis">${esc(w.supplier ? (w.what || '—') : '—')}</span><span class="w-tot num">${money(w.total)}${sp.gift ? `<div class="small" style="color:#b4467e">${ic('gift', 12)} presente ${money(sp.gift)}</div>` : ''}</span><span class="w-paid num">${money(st.paid)}${sp.paidGift ? `<div class="small muted">nós ${money(sp.paidUs)} · presente ${money(sp.paidGift)}</div>` : ''}${it ? `<div class="small muted">${it}</div>` : ''}</span>
+      <span class="num"><b style="color:${sp.leftUs > 0 ? '#a87412' : 'var(--ok)'}">${money(sp.leftUs)}</b>${sp.leftGift ? `<div class="small" style="color:#b4467e">+ ${money(sp.leftGift)} do presente</div>` : ''}</span><span class="w-date">${w.deadline ? dateBR(w.deadline) : '—'}</span>
+      <span class="row wrap" style="gap:6px;justify-content:flex-end">${st.giftLbl && st.k !== 'presente' && st.k !== 'pago' ? `<span class="pill gift">${ic('gift', 13)}</span>` : ''}<span class="pill ${st.cls}">${st.k === 'presente' ? ic('gift', 13) + ' ' : ''}${esc(st.label)}</span>${sp.leftUs > 0 || sp.leftGift > 0 ? `<button class="btn sm" data-act="wed-pay" data-id="${w.id}">Pagar</button>` : ''}</span></div>`; }).join('')}`
     : `<div class="empty"><div class="e-ic">${ic('rings')}</div>Adicione os fornecedores do casamento um a um ou importe a planilha de vocês.<br><span class="small">Os valores daqui não entram no saldo nem nas despesas do mês da tela inicial.</span></div>`}
   </div>`;
 };
+const whoSelect = (id, cur, giver) => `<select class="input" id="${id}" style="width:auto"><option value="casal" ${cur !== 'presente' ? 'selected' : ''}>Nós</option><option value="presente" ${cur === 'presente' ? 'selected' : ''}>${esc(giver || 'Quem deu o presente')}</option></select>`;
 function openWedding(id) {
   const w = id ? getItem('casa', 'wedding', id) : { what: '', supplier: '', total: 0, entrada: 0, deadline: '', notes: '', payments: [], payer: 'casal' };
-  let pays = (w.payments || []).map(x => ({ id: x.id || uid(), ...x })), payer = w.payer || 'casal';
+  let pays = (w.payments || []).map(x => ({ id: x.id || uid(), by: 'casal', ...x })), payer = w.payer || 'casal';
+  let giftAll = isGift(w) ? (w.giftAmount == null || wGift(w) >= (w.total || 0)) : false;
   const m = openModal(`${modalHead(id ? esc(wName(w)) : 'Novo fornecedor')}<div class="modal-body stack"><div class="fields">
     <label class="field full"><span>Fornecedor</span><input class="input" id="w-sup" value="${esc(w.supplier || '')}" placeholder="Ex.: Buffet Sabor & Arte"></label>
     <label class="field full"><span>Descrição</span><input class="input" id="w-what" value="${esc(w.what || '')}" placeholder="Ex.: Buffet, fotógrafo, vestido"></label>
-    <div class="field full"><span>Quem paga</span><div class="seg" id="w-payer"><button type="button" data-v="casal">${ic('users', 16)} O casal</button><button type="button" data-v="presente">${ic('gift', 16)} Ganhamos de presente</button></div></div>
-    <label class="field full" id="w-giver-f"><span>Presente de quem?</span><input class="input" id="w-giver" value="${esc(w.giver || '')}" placeholder="Ex.: Pais da noiva, tia Maria"></label>
     <label class="field"><span>Contratado (valor total)</span>${moneyField('w-total', w.total)}</label>
-    <label class="field w-c"><span>Entrada</span>${moneyField('w-ent', wEntrada(w))}</label>
-    <label class="field w-c"><span>Parcelado em (nº de parcelas)</span><input class="input" type="number" min="0" id="w-inst" value="${w.instTotal || ''}" placeholder="À vista"></label>
-    <label class="field w-c"><span>Parcelas já pagas</span><input class="input" type="number" min="0" id="w-instp" value="${w.instPaid || ''}" placeholder="0"></label>
     <label class="field"><span>Data limite de pagamento</span><input class="input" type="date" id="w-date" value="${w.deadline || ''}"></label>
+    <div class="field full"><span>Quem paga</span><div class="seg" id="w-payer"><button type="button" data-v="casal">${ic('users', 16)} Só nós</button><button type="button" data-v="presente">${ic('gift', 16)} Tem presente (tudo ou uma parte)</button></div></div>
+    <div class="full w-g card" style="background:#fbe9f3;box-shadow:none;padding:14px"><div class="fields">
+      <label class="field full"><span>Presente de quem?</span><input class="input" id="w-giver" value="${esc(w.giver || '')}" placeholder="Ex.: Meus sogros"></label>
+      <div class="field full"><span>Quanto do valor é presente</span><div class="seg" id="w-gall"><button type="button" data-v="1">Tudo</button><button type="button" data-v="0">Uma parte</button></div></div>
+      <label class="field" id="w-gamt-f"><span>Valor do presente</span>${moneyField('w-gamt', w.giftAmount != null ? w.giftAmount : '')}</label>
+      <div class="field" id="w-gours" style="align-self:end"></div></div></div>
+    <label class="field"><span>Entrada</span>${moneyField('w-ent', wEntrada(w))}</label>
+    <label class="field w-eby"><span>Entrada paga por</span>${whoSelect('w-entby', w.entradaBy, w.giver)}</label>
+    <label class="field"><span>Parcelado em (nº de parcelas)</span><input class="input" type="number" min="0" id="w-inst" value="${w.instTotal || ''}" placeholder="À vista"></label>
+    <label class="field"><span>Parcelas já pagas</span><input class="input" type="number" min="0" id="w-instp" value="${w.instPaid || ''}" placeholder="0"></label>
     <label class="field full"><span>Observações</span><input class="input" id="w-notes" value="${esc(w.notes || '')}" placeholder="Opcional"></label></div>
-    <div class="w-c card" style="background:var(--c-50);box-shadow:none;padding:14px">
+    <div class="card" style="background:var(--c-50);box-shadow:none;padding:14px">
       <div class="row between" style="margin-bottom:6px"><b>Pagamentos ao fornecedor</b><span class="small muted" id="w-instinfo"></span></div>
       <div id="w-pays"></div>
-      <div class="row wrap" style="gap:8px;margin-top:8px;align-items:flex-end"><label class="field grow" style="min-width:130px"><span>Valor</span>${moneyField('w-pv', '')}</label><label class="field"><span>Data</span><input class="input" type="date" id="w-pd" value="${todayISO()}"></label><button type="button" class="btn sm" id="w-padd">+ Adicionar</button></div>
+      <div class="row wrap" style="gap:8px;margin-top:8px;align-items:flex-end"><label class="field grow" style="min-width:130px"><span>Valor</span>${moneyField('w-pv', '')}</label><label class="field"><span>Data</span><input class="input" type="date" id="w-pd" value="${todayISO()}"></label><label class="field w-eby"><span>Quem pagou</span>${whoSelect('w-pby', 'casal', w.giver)}</label><button type="button" class="btn sm" id="w-padd">+ Adicionar</button></div>
       <div id="w-sum" style="margin-top:12px"></div></div></div>
     <div class="modal-foot">${id ? '<button class="btn danger" id="w-del" style="margin-right:auto">Excluir</button>' : ''}<button class="btn line" data-act="close">Cancelar</button><button class="btn" id="w-ok">Salvar</button></div>`);
+  const draft = () => {
+    const total = parseMoney(val(m, '#w-total'));
+    return { ...w, total, payer, giver: val(m, '#w-giver').trim(), giftAmount: payer === 'presente' ? (giftAll ? total : parseMoney(val(m, '#w-gamt'))) : null, entrada: parseMoney(val(m, '#w-ent')), entradaBy: payer === 'presente' ? val(m, '#w-entby') : 'casal', payments: pays };
+  };
   const draw = () => {
+    const gv = val(m, '#w-giver').trim() || 'Quem deu o presente';
+    m.querySelectorAll('#w-entby option[value=presente], #w-pby option[value=presente]').forEach(o => { o.textContent = gv; });
     m.querySelectorAll('#w-payer button').forEach(b => b.classList.toggle('active', b.dataset.v === payer));
-    m.querySelector('#w-giver-f').style.display = payer === 'presente' ? '' : 'none';
-    m.querySelectorAll('.w-c').forEach(el => { el.style.display = payer === 'presente' ? 'none' : ''; });
-    const total = parseMoney(val(m, '#w-total')), ent = parseMoney(val(m, '#w-ent')), pp = pays.reduce((a, x) => a + x.amount, 0), left = Math.max(round2(total - ent - pp), 0);
-    m.querySelector('#w-pays').innerHTML = pays.length ? pays.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => `<div class="row between small" style="padding:6px 0;border-bottom:1px solid var(--line)"><span>${dateBR(x.date)}</span><span class="row" style="gap:8px"><b class="num">${money(x.amount)}</b><button type="button" class="icon-btn" data-rm="${x.id}" aria-label="Remover">${ic('x', 16)}</button></span></div>`).join('') : '<div class="small muted">Nenhum pagamento além da entrada.</div>';
+    m.querySelectorAll('#w-gall button').forEach(b => b.classList.toggle('active', (b.dataset.v === '1') === giftAll));
+    m.querySelectorAll('.w-g, .w-eby').forEach(el => { el.style.display = payer === 'presente' ? '' : 'none'; });
+    m.querySelector('#w-gamt-f').style.display = giftAll ? 'none' : '';
+    const d = draft(), sp = weddingSplit(d), total = d.total;
+    m.querySelector('#w-gours').innerHTML = giftAll ? '' : `<div class="small">Nossa parte: <b class="num">${money(sp.ours)}</b></div>`;
+    m.querySelector('#w-pays').innerHTML = pays.length ? pays.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => `<div class="row between small" style="padding:6px 0;border-bottom:1px solid var(--line)"><span>${dateBR(x.date)}${payer === 'presente' ? ` · <span class="muted">${x.by === 'presente' ? esc(gv) : 'Nós'}</span>` : ''}</span><span class="row" style="gap:8px"><b class="num">${money(x.amount)}</b><button type="button" class="icon-btn" data-rm="${x.id}" aria-label="Remover">${ic('x', 16)}</button></span></div>`).join('') : '<div class="small muted">Nenhum pagamento além da entrada.</div>';
     const it = Number(val(m, '#w-inst')) || 0, ip = Number(val(m, '#w-instp')) || 0;
     m.querySelector('#w-instinfo').textContent = it ? `${Math.min(ip, it)}/${it} parcelas · ${ip >= it ? 'todas pagas' : `faltam ${it - ip}`}` : '';
-    m.querySelector('#w-sum').innerHTML = `<div class="row between small"><span>Contratado</span><span class="num">${money(total)}</span></div><div class="row between small"><span>− Entrada</span><span class="num">${money(ent)}</span></div><div class="row between small"><span>− Pagamentos</span><span class="num">${money(pp)}</span></div><div class="row between" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)"><b>A pagar</b><b class="num" style="color:${left > 0 ? '#a87412' : 'var(--ok)'}">${money(left)}</b></div>`;
+    const line = (l, v, st = '') => `<div class="row between small" style="${st}"><span>${l}</span><span class="num">${v}</span></div>`;
+    m.querySelector('#w-sum').innerHTML = payer === 'presente'
+      ? `${line('Contratado', money(total))}${line(`${ic('gift', 12)} Presente de ${esc(gv)}`, money(sp.gift))}${line('Nossa parte', money(sp.ours))}
+         <div class="row between" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)"><b>Falta nós pagarmos</b><b class="num" style="color:${sp.leftUs > 0 ? '#a87412' : 'var(--ok)'}">${money(sp.leftUs)}</b></div>
+         <div class="row between"><b style="color:#b4467e">Falta ${esc(gv)} pagar</b><b class="num" style="color:#b4467e">${money(sp.leftGift)}</b></div>
+         <div class="small muted" style="margin-top:4px">Já pago: nós ${money(sp.paidUs)} · presente ${money(sp.paidGift)}</div>`
+      : `${line('Contratado', money(total))}${line('− Entrada', money(d.entrada))}${line('− Pagamentos', money(pays.reduce((a, x) => a + x.amount, 0)))}<div class="row between" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)"><b>A pagar</b><b class="num" style="color:${sp.leftUs > 0 ? '#a87412' : 'var(--ok)'}">${money(sp.leftUs)}</b></div>`;
     m.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => {
       pays = pays.filter(x => x.id !== b.dataset.rm);
       const el = m.querySelector('#w-instp'); if (Number(val(m, '#w-inst')) && Number(el.value) > 0) el.value = Number(el.value) - 1;
@@ -208,10 +245,12 @@ function openWedding(id) {
     }));
   };
   m.querySelectorAll('#w-payer button').forEach(b => b.addEventListener('click', () => { payer = b.dataset.v; draw(); }));
-  ['#w-total', '#w-ent', '#w-inst', '#w-instp'].forEach(s => m.querySelector(s).addEventListener('input', draw));
+  m.querySelectorAll('#w-gall button').forEach(b => b.addEventListener('click', () => { giftAll = b.dataset.v === '1'; if (!giftAll && !parseMoney(val(m, '#w-gamt'))) { const t = parseMoney(val(m, '#w-total')), e = parseMoney(val(m, '#w-ent')); if (t > e) m.querySelector('#w-gamt').value = round2(t - e).toLocaleString('pt-BR', { minimumFractionDigits: 2 }); } draw(); }));
+  ['#w-total', '#w-ent', '#w-inst', '#w-instp', '#w-gamt', '#w-giver'].forEach(s => m.querySelector(s).addEventListener('input', draw));
+  m.querySelector('#w-entby').addEventListener('change', draw);
   m.querySelector('#w-padd').addEventListener('click', () => {
     const amount = parseMoney(val(m, '#w-pv')); if (!(amount > 0)) return toast('Informe o valor pago');
-    pays.push({ id: uid(), date: val(m, '#w-pd') || todayISO(), amount });
+    pays.push({ id: uid(), date: val(m, '#w-pd') || todayISO(), amount, by: payer === 'presente' ? val(m, '#w-pby') : 'casal' });
     const it = Number(val(m, '#w-inst')) || 0, el = m.querySelector('#w-instp'); if (it && (Number(el.value) || 0) < it) el.value = (Number(el.value) || 0) + 1;
     m.querySelector('#w-pv').value = ''; draw();
   });
@@ -220,26 +259,36 @@ function openWedding(id) {
   m.querySelector('#w-ok').addEventListener('click', () => {
     const supplier = val(m, '#w-sup').trim(), what = val(m, '#w-what').trim();
     if (!supplier && !what) return toast('Informe o fornecedor');
-    const entrada = parseMoney(val(m, '#w-ent')), it = Number(val(m, '#w-inst')) || 0;
-    put('casa', 'wedding', { ...w, supplier, what, payer, giver: payer === 'presente' ? val(m, '#w-giver').trim() : '', total: parseMoney(val(m, '#w-total')), entrada, payments: pays, paid: round2(entrada + pays.reduce((a, x) => a + x.amount, 0)), instTotal: it, instPaid: Math.min(Number(val(m, '#w-instp')) || 0, it || Infinity), deadline: val(m, '#w-date'), notes: val(m, '#w-notes').trim() });
+    const d = draft(), it = Number(val(m, '#w-inst')) || 0;
+    if (payer === 'presente' && !giftAll && d.giftAmount > d.total) return toast('O presente não pode ser maior que o contratado');
+    put('casa', 'wedding', { ...d, supplier, what, payments: pays.map(x => (payer === 'presente' ? x : { ...x, by: 'casal' })), paid: round2(d.entrada + pays.reduce((a, x) => a + x.amount, 0)), instTotal: it, instPaid: Math.min(Number(val(m, '#w-instp')) || 0, it || Infinity), deadline: val(m, '#w-date'), notes: val(m, '#w-notes').trim() });
     closeModal(); render();
   });
 }
 function openWeddingPay(id) {
-  const w = getItem('casa', 'wedding', id), st = weddingStatus(w);
+  const w = getItem('casa', 'wedding', id), st = weddingStatus(w), sp = st.sp, gift = isGift(w);
   const remainingInst = w.instTotal ? Math.max(w.instTotal - (w.instPaid || 0), 0) : 0;
-  const suggest = remainingInst ? round2(st.left / remainingInst) : st.left;
+  let who = sp.leftUs > 0 || !gift ? 'casal' : 'presente';
+  const leftOf = x => (x === 'presente' ? sp.leftGift : sp.leftUs);
+  const sugg = x => (remainingInst ? round2((sp.leftUs + sp.leftGift) / remainingInst) : leftOf(x));
   const m = openModal(`${modalHead(`Pagar · ${esc(wName(w))}`)}<div class="modal-body stack">
     ${remainingInst ? `<div class="confirm-banner">Parcela ${(w.instPaid || 0) + 1} de ${w.instTotal} · faltam ${remainingInst}</div>` : ''}
-    ${moneyField('wp-amount', suggest, { big: true })}
+    ${gift ? `<div class="seg" id="wp-who"><button type="button" data-v="casal">Nós pagamos</button><button type="button" data-v="presente">${ic('gift', 16)} ${esc(giverName(w))} pagou</button></div>` : ''}
+    ${moneyField('wp-amount', sugg(who), { big: true })}
     <label class="field"><span>Data do pagamento</span><input class="input" type="date" id="wp-date" value="${todayISO()}"></label>
     ${remainingInst ? `<label class="row small"><input type="checkbox" id="wp-inst" checked> Contar como 1 parcela paga</label>` : ''}
-    <p class="small muted">A pagar a este fornecedor: ${money(st.left)}. O pagamento fica só na aba Casamento e não mexe no saldo da casa.</p></div>
+    <p class="small muted" id="wp-info"></p></div>
     <div class="modal-foot"><button class="btn line" data-act="close">Cancelar</button><button class="btn" id="wp-ok">Registrar pagamento</button></div>`, { sm: true });
+  const draw = () => {
+    m.querySelectorAll('#wp-who button').forEach(b => b.classList.toggle('active', b.dataset.v === who));
+    m.querySelector('#wp-info').textContent = `${who === 'presente' ? `Falta ${giverName(w)} pagar` : 'Falta nós pagarmos'}: ${money(leftOf(who))}. O pagamento fica só na aba Casamento e não mexe no saldo da casa.`;
+  };
+  m.querySelectorAll('#wp-who button').forEach(b => b.addEventListener('click', () => { who = b.dataset.v; m.querySelector('#wp-amount').value = sugg(who).toLocaleString('pt-BR', { minimumFractionDigits: 2 }); draw(); }));
+  draw();
   m.querySelector('#wp-ok').addEventListener('click', () => {
     const amount = parseMoney(val(m, '#wp-amount')); if (!(amount > 0)) return toast('Informe o valor');
     const addInst = m.querySelector('#wp-inst')?.checked ? 1 : 0;
-    const payments = [...(w.payments || []), { id: uid(), date: val(m, '#wp-date'), amount }];
+    const payments = [...(w.payments || []), { id: uid(), date: val(m, '#wp-date'), amount, by: who }];
     put('casa', 'wedding', { ...w, entrada: wEntrada(w), payments, paid: round2(wEntrada(w) + payments.reduce((a, x) => a + x.amount, 0)), instPaid: (w.instPaid || 0) + addInst });
     closeModal(); toast('Pagamento registrado'); render();
   });
