@@ -70,3 +70,22 @@ function contributionChart(ym) {
       <div class="bar" style="height:12px"><i style="width:${r.feito / max * 100}%;background:${r.color}"></i></div>
     </div>`).join('')}</div>`;
 }
+
+function barChart(months, series) {
+  const W = 640, H = 250, L = 54, R = 14, T = 16, B = 34;
+  const max = Math.max(...series.flatMap(s => s.values), 1);
+  const nice = (() => { const p = Math.pow(10, Math.floor(Math.log10(max))); return Math.ceil(max / p) * p; })();
+  const slot = (W - L - R) / months.length, gap = Math.max(2, slot * .08);
+  const bw = Math.min(16, (slot * .72 - gap) / series.length);
+  const y = v => T + (H - T - B) * (1 - v / nice);
+  const grid = [0, .25, .5, .75, 1].map(f => `<line x1="${L}" x2="${W - R}" y1="${y(nice * f)}" y2="${y(nice * f)}" stroke="#eef0f3"/><text x="${L - 8}" y="${y(nice * f) + 4}" text-anchor="end" font-size="10" fill="#a3a6ad">${(nice * f / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}k</text>`).join('');
+  const bars = months.map((m, i) => {
+    const cx = L + slot * i + slot / 2, start = cx - (bw * series.length + gap * (series.length - 1)) / 2;
+    return series.map((s, k) => {
+      const v = s.values[i], h = Math.max((H - T - B) * v / nice, v > 0 ? 2 : 0), x = start + k * (bw + gap);
+      return `<rect x="${x}" y="${y(0) - h}" width="${bw}" height="${h}" rx="${Math.min(5, bw / 2)}" fill="${s.color}"><title>${s.name} · ${monthLabel(m)}: ${money(v)}</title></rect>`;
+    }).join('') + `<text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="10.5" fill="#6b6e76">${monthShort(m)}</text>`;
+  }).join('');
+  const legend = `<div class="row small" style="gap:16px;margin-top:8px">${series.map(s => `<span class="row" style="gap:6px"><i style="width:12px;height:12px;border-radius:4px;background:${s.color};display:inline-block"></i>${s.name}</span>`).join('')}</div>`;
+  return `<div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" role="img">${grid}${bars}</svg></div>${legend}`;
+}

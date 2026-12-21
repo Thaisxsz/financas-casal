@@ -119,9 +119,10 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 
 /* ---------------- catálogo ---------------- */
 const catKind = p => (p === 'casa' ? 'casa' : 'pessoal');
-const expCats = p => EXP_CATS[catKind(p)];
+const userCats = p => (typeof DB !== 'undefined' && isOpen(p) ? all(p, 'cats') : []);
+const expCats = p => [...EXP_CATS[catKind(p)].filter(c => c.id !== 'outros'), ...userCats(p)];
 function findCat(id) {
-  return [...EXP_CATS.casa, ...EXP_CATS.pessoal, ...INC_CATS].find(c => c.id === id) || { id, name: 'Outros', icon: 'package', color: '#9AA0A6' };
+  return [...EXP_CATS.casa, ...EXP_CATS.pessoal, ...INC_CATS, ...['casa', ...PEOPLE].flatMap(userCats)].find(c => c.id === id) || { id, name: 'Outros', icon: 'package', color: '#9AA0A6' };
 }
 const customStores = () => (typeof DB !== 'undefined' ? all('casa', 'stores') : []);
 const allStores = () => [...STORES, ...customStores()];
@@ -176,7 +177,7 @@ async function sha(s) { return b64(await crypto.subtle.digest('SHA-256', te.enco
    A fusão entre aparelhos é item a item: vence o mais recente.
    - casa: aberto para os dois (cartões, gastos fixos, lançamentos da casa…)
    - thais / romulo: criptografados com o PIN de cada um.            */
-const COLLS = ['tx', 'cards', 'fixed', 'boxes', 'moves', 'kv', 'stores', 'wedding'];
+const COLLS = ['tx', 'cards', 'fixed', 'boxes', 'moves', 'kv', 'stores', 'wedding', 'cats'];
 const emptyDoc = () => Object.fromEntries(COLLS.map(c => [c, []]));
 function mergeDocs(a, b) {
   const out = emptyDoc();
@@ -444,6 +445,6 @@ function paymentLabel(id) {
   const c = cardById(id); if (c) return c.name;
   return { pix: 'Pix', debito: 'Débito', dinheiro: 'Dinheiro' }[id] || '—';
 }
-function paymentOptions() {
-  return [...all('casa', 'cards').map(c => ({ id: c.id, name: c.name, owner: c.owner })), { id: 'pix', name: 'Pix' }, { id: 'debito', name: 'Débito' }, { id: 'dinheiro', name: 'Dinheiro' }];
+function paymentOptions(profile = UI.profile) {
+  return [...all('casa', 'cards').filter(c => c.owner === profile).map(c => ({ id: c.id, name: c.name, owner: c.owner })), { id: 'pix', name: 'Pix' }, { id: 'debito', name: 'Débito' }, { id: 'dinheiro', name: 'Dinheiro' }];
 }

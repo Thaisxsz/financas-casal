@@ -19,7 +19,7 @@ function navItems(p) {
     ['graficos', '' + ic('chart-pie') + '', 'Gráficos'],
     ['transacoes', '' + ic('receipt') + '', 'Transações'],
     p === 'casa' && ['fixos', '' + ic('calendar') + '', 'Gastos Fixos'],
-    p === 'casa' && ['casamento', '' + ic('gem') + '', 'Casamento'],
+    p === 'casa' && ['casamento', '' + ic('rings') + '', 'Casamento'],
     ['cartoes', '' + ic('credit-card') + '', 'Cartões'],
     ['caixinhas', '' + ic('piggy-bank') + '', 'Caixinhas'],
     p !== 'casa' && ['ganhos', '' + ic('handshake') + '', 'Ganhos e Repasse'],
@@ -65,12 +65,12 @@ function render() {
       : `<button class="${UI.view === v && !UI.fab ? 'active' : ''}" data-act="nav" data-v="${v}"><span class="ic">${ic(icn)}</span>${l}</button>`).join('')}
   </nav>
   <button class="fab" data-act="fab" aria-label="Novo lançamento">${UI.fab ? '×' : '+'}</button>
-  ${UI.fab ? `<div class="fab-menu"><button data-act="new-voice">${ic('mic')} Lançar por áudio</button><button data-act="new-tx">${ic('pen-line')} Novo gasto</button><button data-act="new-tx" data-type="receita">${ic('coins')} Nova receita</button>${p !== 'casa' ? '<button data-act="new-tx" data-type="transferencia">' + ic('house-heart') + ' Transferir para a Casa</button>' : ''}</div>` : ''}`;
+  ${UI.fab ? `<div class="fab-menu"><button data-act="new-tx">${ic('pen-line')} Novo gasto</button><button data-act="new-tx" data-type="receita">${ic('coins')} Nova receita</button>${p !== 'casa' ? '<button data-act="new-tx" data-type="transferencia">' + ic('house-heart') + ' Transferir para a Casa</button>' : ''}</div>` : ''}`;
   Sync.setStatus(Sync.status);
 }
 
 function switcherHTML() {
-  return `<div class="switcher">${['thais', 'romulo', 'casa'].map(id => {
+  return `<div class="switcher">${['thais', 'casa', 'romulo'].map(id => {
     const pr = PROFILES[id];
     return `<button class="${UI.profile === id ? 'active' : ''}" data-act="switch" data-p="${id}"><span class="avatar ${id}">${id === 'casa' ? '' + ic('house-heart') + '' : pr.short}</span>${pr.name}${pr.private && !isOpen(id) ? ' <span class="lock-badge">' + ic('lock') + '</span>' : ''}</button>`;
   }).join('')}</div>`;
@@ -143,17 +143,18 @@ async function pinKey(k) {
 
 async function switchProfile(p) {
   if (p === UI.profile) return;
-  // ao sair de um perfil pessoal, ele é bloqueado de novo
-  if (PROFILES[UI.profile].private) await lock(UI.profile);
-  if (UI.profile === 'casa') UI.casaOk = false;
+  // os perfis continuam abertos até 3 minutos sem uso (ou até tocar em "Bloquear perfil")
   UI.profile = p; UI.pin = ''; UI.pinStage = null; UI.fab = false; LS.set('profile', p);
   render();
 }
 setInterval(async () => {
-  const p = UI.profile;
-  if (PROFILES[p].private && isOpen(p) && Date.now() - UI.lastActive > LOCK_AFTER_MS) {
-    $('#modal-root').innerHTML = ''; await lock(p); render(); toast('Perfil bloqueado por inatividade');
-  }
+  if (Date.now() - UI.lastActive <= LOCK_AFTER_MS) return;
+  const open = PEOPLE.filter(isOpen);
+  if (!open.length && !UI.casaOk) return;
+  const showing = open.includes(UI.profile) || (UI.profile === 'casa' && UI.casaOk && kvGet('casa', 'casaPin', null));
+  for (const p of open) await lock(p);
+  UI.casaOk = false;
+  if (showing) { $('#modal-root').innerHTML = ''; render(); toast('Perfil bloqueado por inatividade'); } else render();
 }, 10000);
 ['pointerdown', 'keydown', 'scroll'].forEach(ev => document.addEventListener(ev, () => { UI.lastActive = Date.now(); }, { passive: true }));
 
@@ -188,7 +189,7 @@ const VIEWS = {
     const sc = [
       ['cartoes', '' + ic('credit-card') + '', 'Cartões de Crédito'],
       p === 'casa' && ['fixos', '' + ic('calendar') + '', 'Gastos Fixos', true],
-      p === 'casa' && ['casamento', '' + ic('gem') + '', 'Casamento'],
+      p === 'casa' && ['casamento', '' + ic('rings') + '', 'Casamento'],
       ['graficos', '' + ic('chart-column') + '', 'Despesas por Categoria'],
       ['caixinhas', '' + ic('piggy-bank') + '', 'Caixinhas'],
       p !== 'casa' && ['ganhos', '' + ic('handshake') + '', 'Meus Ganhos e Repasse', true],
@@ -249,7 +250,7 @@ const VIEWS = {
     ${p === 'casa' ? `<div class="card section"><div class="card-title"><h3>Contribuição do mês</h3><span class="muted small">cota proporcional × transferido/pago</span></div>${contributionChart(ym)}</div>` : ''}
     <div class="card section"><div class="card-title"><h3>Orçado × Realizado</h3><button class="btn sm ghost" data-act="budgets">Editar orçamento</button></div>${budgetBars(budgetRows)}</div>
     <div class="card section"><div class="card-title"><h3>Evolução dos últimos 12 meses</h3></div>
-      ${lineChart(months, [{ name: 'Receitas', color: '#3DB46D', values: inc }, { name: 'Despesas', color: '#E8505B', values: exp }])}</div>`;
+      ${barChart(months, [{ name: 'Receitas', color: '#3DB46D', values: inc }, { name: 'Despesas', color: '#E8505B', values: exp }])}</div>`;
   },
 
   fixos() {
@@ -278,8 +279,8 @@ const VIEWS = {
 
   cartoes(p) {
     const ym = UI.month;
-    const cards = all('casa', 'cards').filter(c => p === 'casa' || c.owner === p || c.owner === 'casa');
-    const sources = p === 'casa' ? ['casa'] : [p, 'casa'];
+    const cards = all('casa', 'cards').filter(c => c.owner === p);
+    const sources = [p];
     return `<div class="grid g2">${cards.map(c => {
       const items = sources.flatMap(s => all(s, 'tx').filter(t => t.payment === c.id && t.invoice === ym).map(t => ({ ...t, _p: s })));
       const tot = sum(items, t => t.amount);
@@ -289,7 +290,7 @@ const VIEWS = {
         <div class="ccard ${c.owner}"><div class="row between"><span class="cname">${esc(c.name)}</span><span class="small" style="opacity:.9">${esc(c.bank || '')}</span></div>
           <div class="chip-ic"></div>
           <div class="row between"><span class="cnum">•••• ${esc(c.last4 || '0000')}</span><span class="small">fecha dia ${c.closingDay} · vence dia ${c.dueDay}</span></div></div>
-        <div class="card"><div class="card-title"><div><h3>Fatura de ${MONTHS[Number(ym.slice(5)) - 1]}</h3><div class="small muted">vence ${dateBR(dueDateOf(c, ym))}${p !== 'casa' && c.owner === 'casa' ? ' · só seus lançamentos e os da casa' : ''}</div></div><b class="num" style="font-size:1.3rem">${money(tot)}</b></div>
+        <div class="card"><div class="card-title"><div><h3>Fatura de ${MONTHS[Number(ym.slice(5)) - 1]}</h3><div class="small muted">vence ${dateBR(dueDateOf(c, ym))}</div></div><b class="num" style="font-size:1.3rem">${money(tot)}</b></div>
           ${c.limit ? `<div class="small muted row between"><span>Limite usado</span><span class="num">${money(used)} de ${money(c.limit)}</span></div><div class="bar" style="margin:6px 0 10px"><i style="width:${Math.min(used / c.limit * 100, 100)}%"></i></div>` : ''}
           ${txList(items, { group: false, empty: 'Nenhuma compra nesta fatura.' })}
           <div class="row" style="margin-top:10px"><button class="btn sm line" data-act="card-edit" data-id="${c.id}">Editar cartão</button></div></div></div>`;
@@ -332,13 +333,18 @@ const VIEWS = {
         <div style="margin-top:14px">${done ? `<span class="pill ok" style="background:#fff">${ic('check')} Acerto concluído em ${dateBR(done.date)}</span>` : `<button class="btn" style="background:#fff;color:var(--c-700)" data-act="settle" ${left <= 0 ? 'disabled' : ''}>Confirmar transferência para Nossa Casa${left > 0 && sent > 0 ? ` (${money(left)})` : ''}</button>`}</div>
       </div>
       <div class="card"><h3>Como a divisão é calculada</h3>
-        <p class="small muted">Vocês dividem a casa na proporção da renda. ${esc(PROFILES[other].name)} não vê suas fontes de renda: o app usa só o total que você marcar como “entra na divisão”.</p>
-        <table class="simple small"><tr><td>Renda total do casal</td><td class="num" style="text-align:right">${money(sp.total)}</td></tr>
-        <tr><td>Seu percentual</td><td class="num" style="text-align:right">${pct(sp.share[p] * 100)}</td></tr>
-        <tr><td>Total da casa ${kvGet('casa', 'houseBudget', null) ? '(definido)' : '(fixos + orçamento)'}</td><td class="num" style="text-align:right">${money(sp.house)}</td></tr>
-        <tr><td><b>Seu repasse</b></td><td class="num" style="text-align:right"><b>${money(owe)}</b></td></tr></table>
+        <p class="small muted">A conta usa a soma de tudo que cada um recebeu no mês (salário, horas extras, freelas…), e não cada recebimento separado. ${esc(PROFILES[other].name)} vê só o seu total, nunca as fontes.</p>
+        <div class="formula">
+          <div class="row between"><span>Sua renda total no mês</span><b class="num">${money(sp.inc[p])}</b></div>
+          <div class="row between"><span>Renda total de ${esc(PROFILES[other].name)}</span><b class="num">${money(sp.inc[other])}</b></div>
+          <div class="row between"><span>Renda total do casal</span><b class="num">${money(sp.total)}</b></div>
+          <div class="row between" style="margin-top:6px"><span>Sua parte da renda do casal</span><b class="num">${money(sp.inc[p])} ÷ ${money(sp.total)} = ${pct(sp.share[p] * 100)}</b></div>
+          <div class="row between"><span>Total da casa ${kvGet('casa', 'houseBudget', null) ? '(definido)' : '(fixos + orçamento)'}</span><b class="num">${money(sp.house)}</b></div>
+          <div class="row between" style="margin-top:6px;border-top:1px solid var(--line);padding-top:8px"><span><b>Seu repasse</b> = ${pct(sp.share[p] * 100)} de ${money(sp.house)}</span><b class="num">${money(owe)}</b></div>
+          ${sp.total > 0 && sp.house > 0 ? `<div class="small muted" style="margin-top:6px">Na prática, cada um paga ${pct(sp.house / sp.total * 100)} da própria renda total.</div>` : ''}
+        </div>
         <button class="btn sm ghost" style="margin-top:12px" data-act="house-total">Ajustar total da casa</button>
-        ${sp.total === 0 ? '<p class="small muted">Enquanto ninguém lança renda no mês, a divisão fica 50/50.</p>' : ''}</div>
+        ${sp.total === 0 ? '<p class="small muted">Enquanto ninguém lança renda no mês, a divisão fica 50/50.</p>' : sp.inc[other] === 0 ? `<p class="small muted">${esc(PROFILES[other].name)} ainda não lançou a renda deste mês; quando lançar, os percentuais se ajustam.</p>` : ''}</div>
     </div>
     ${incomeSourcesHTML(p, ym)}
     <div class="card section"><div class="card-title"><h3>Outros ganhos de ${MONTHS[Number(ym.slice(5)) - 1]}</h3><button class="btn sm" data-act="new-tx" data-type="receita">+ Novo ganho</button></div>
@@ -352,7 +358,7 @@ const VIEWS = {
     const c = Sync.cfg();
     return `<div class="grid g2">
       <div class="card"><h3>Perfis</h3><p class="small muted">Troque de perfil no topo da tela. Ao sair de um perfil pessoal ele é bloqueado, e também depois de 3 minutos sem uso.</p>
-        <div class="stack">${['thais', 'romulo', 'casa'].map(id => `<button class="nav-item ${UI.profile === id ? 'active' : ''}" data-act="switch" data-p="${id}"><span class="avatar ${id}">${id === 'casa' ? '' + ic('house-heart') + '' : PROFILES[id].short}</span>${PROFILES[id].name}<span class="grow"></span><span class="small muted">${PROFILES[id].private ? (hasPin(id) ? '' + ic('lock') + ' PIN' : 'sem PIN') : (kvGet('casa', 'casaPin', null) ? '' + ic('lock') + ' PIN da casa' : 'acesso livre')}</span></button>`).join('')}</div>
+        <div class="stack">${['thais', 'casa', 'romulo'].map(id => `<button class="nav-item ${UI.profile === id ? 'active' : ''}" data-act="switch" data-p="${id}"><span class="avatar ${id}">${id === 'casa' ? '' + ic('house-heart') + '' : PROFILES[id].short}</span>${PROFILES[id].name}<span class="grow"></span><span class="small muted">${PROFILES[id].private ? (hasPin(id) ? '' + ic('lock') + ' PIN' : 'sem PIN') : (kvGet('casa', 'casaPin', null) ? '' + ic('lock') + ' PIN da casa' : 'acesso livre')}</span></button>`).join('')}</div>
         <div class="row wrap" style="margin-top:14px">
           ${PROFILES[p].private ? '<button class="btn sm" data-act="pin-change">Trocar meu PIN</button><button class="btn sm line" data-act="lock-now">' + ic('lock') + ' Bloquear agora</button>' : `<button class="btn sm" data-act="casa-pin">${kvGet('casa', 'casaPin', null) ? 'Trocar/remover PIN da casa' : 'Criar PIN da casa (opcional)'}</button>`}
         </div></div>
@@ -366,6 +372,7 @@ const VIEWS = {
           <div class="stack" style="margin-top:10px"><label class="field"><span>URL do Supabase</span><input class="input" data-cfg="sb_url" value="${esc(c.url)}" placeholder="https://xxxx.supabase.co"></label>
           <label class="field"><span>Chave anon public</span><input class="input" data-cfg="sb_key" value="${esc(c.key)}"></label>
           <button class="btn sm line" data-act="cfg-save">Salvar</button></div></details></div>
+      ${categoriesCardHTML(p)}
       <div class="card"><div class="card-title"><h3>Lojas cadastradas</h3><button class="btn sm ghost" data-act="store-new">+ Criar nova loja</button></div>
         ${all('casa', 'stores').length ? `<div class="chips">${all('casa', 'stores').map(st => `<button class="chip" data-act="store-edit" data-id="${st.id}">${logoHTML({ store: st.id }, 'sm').replace('class="logo sm"', 'class="logo sm" style="width:22px;height:22px;border-radius:7px"')}${esc(st.name)}</button>`).join('')}</div>` : '<p class="small muted">Crie lojas com a logo de vocês para aparecerem nas transações.</p>'}</div>
       <div class="card"><h3>Backup</h3><p class="small muted">Baixe uma cópia de segurança. Os perfis pessoais continuam criptografados dentro dela.</p>

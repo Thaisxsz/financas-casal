@@ -40,20 +40,17 @@ function drawTxForm() {
   if (kind !== 'transferencia' && !cats.some(c => c.id === f.category)) f.category = null;
   const title = editing ? 'Editar lançamento' : 'Novo lançamento';
   const html = `${modalHead(title)}<div class="modal-body stack">
-    ${editing ? '' : `<div class="voice-box"><button class="mic ${f.listening ? 'on' : ''}" data-act="voice" aria-label="Falar">${ic('mic')}</button>
-      <div class="grow"><input class="input" id="voice-text" placeholder="Fale ou digite: “Gastei 180 na Shopee no cartão conjunto em 3 vezes”" style="background:#fff"></div>
-      <button class="btn sm" data-act="voice-apply">Preencher</button></div>`}
     ${f.fromVoice ? '<div class="confirm-banner">' + ic('sparkles') + ' Preenchi os campos a partir do que você disse. Confira e toque em <b>Salvar</b>.</div>' : ''}
     ${editing && f.inst ? `<div class="confirm-banner">Esta é a parcela ${f.inst.k}/${f.inst.n}. As mudanças valem só para ela.</div>` : ''}
     ${moneyField('f-amount', f.amount, { big: true })}
     ${editing ? '' : `<div class="seg">${[['despesa', 'Despesa'], ['receita', 'Receita'], ...(UI.profile !== 'casa' ? [['transferencia', 'Transferência']] : [])].map(([k, l]) => `<button class="${kind === k ? 'active' : ''}" data-act="f-type" data-k="${k}">${l}</button>`).join('')}</div>`}
     ${kind === 'transferencia' ? `<div class="card soft small">De <b>${PROFILES[UI.profile].name}</b> para <b>Nossa Casa</b>. Fica registrado como saída aqui (Contribuição Casa) e entrada na Casa, sem duplicar o patrimônio.</div>` : `
     ${profs.length > 1 ? `<div><div class="small muted" style="font-weight:600;margin-bottom:6px">Perfil</div><div class="chips">${profs.map(p => `<button class="chip ${f.profile === p ? 'active' : ''}" data-act="f-prof" data-p="${p}"><span class="avatar ${p}" style="width:20px;height:20px;font-size:.6rem">${p === 'casa' ? '' + ic('house-heart') + '' : PROFILES[p].short}</span>${PROFILES[p].name}</button>`).join('')}</div></div>` : ''}
-    <div><div class="small muted" style="font-weight:600;margin-bottom:6px">Categoria</div><div class="cat-grid">${cats.map(c => `<button class="cat-opt ${f.category === c.id ? 'active' : ''}" data-act="f-cat" data-c="${c.id}">${catIc(c)}${esc(c.name)}</button>`).join('')}</div></div>
+    <div><div class="small muted" style="font-weight:600;margin-bottom:6px">Categoria</div><div class="cat-grid">${cats.map(c => `<button class="cat-opt ${f.category === c.id ? 'active' : ''}" data-act="f-cat" data-c="${c.id}">${catIc(c)}${esc(c.name)}</button>`).join('')}${kind === 'despesa' ? `<button class="cat-opt" data-act="f-newcat" style="border-style:dashed"><span class="cat-ic" style="background:#F2F4F7">${ic('plus', 19)}</span>Nova categoria</button>` : ''}</div></div>
     ${f.category === 'alimentacao' ? `<div class="chips">${FOOD_SUBS.map(s => `<button class="chip ${f.sub === s ? 'active' : ''}" data-act="f-sub" data-s="${s}">${s}</button>`).join('')}</div>` : ''}`}
     ${kind === 'despesa' ? `<div><div class="small muted" style="font-weight:600;margin-bottom:6px">Loja / estabelecimento</div><div class="chips">${allStores().filter(s => s.main || s.custom || s.id === f.store).map(s => `<button class="chip ${f.store === s.id ? 'active' : ''}" data-act="f-store" data-s="${s.id}">${logoHTML({ store: s.id }, 'sm').replace('class="logo sm"', 'class="logo sm" style="width:22px;height:22px;border-radius:7px"')}${esc(s.name)}</button>`).join('')}${f.store === 'outra' ? '<button class="chip active" data-act="f-store" data-s="outra">Outra loja</button>' : ''}<button class="chip" data-act="f-newstore" style="border-style:dashed">＋ Criar nova loja</button></div>
       ${f.store === 'outra' ? `<input class="input" id="f-store-other" style="margin-top:8px" placeholder="Nome da loja" value="${esc(f.storeOther)}">` : ''}</div>` : ''}
-    ${kind === 'despesa' || kind === 'transferencia' ? `<label class="field"><span>Cartão / forma de pagamento</span><select class="input" id="f-pay">${paymentOptions().filter(o => kind !== 'transferencia' || !o.owner).map(o => `<option value="${o.id}" ${f.payment === o.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>` : ''}
+    ${kind === 'despesa' || kind === 'transferencia' ? `<label class="field"><span>Cartão / forma de pagamento</span><select class="input" id="f-pay">${paymentOptions(f.profile).filter(o => kind !== 'transferencia' || !o.owner).map(o => `<option value="${o.id}" ${f.payment === o.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>` : ''}
     <div class="fields"><label class="field"><span>Descrição</span><input class="input" id="f-desc" value="${esc(f.desc)}" placeholder="Opcional"></label>
       <label class="field"><span>Data${f.parcelado ? ' da compra' : ''}</span><input class="input" type="date" id="f-date" value="${f.date}"></label></div>
     ${kind === 'receita' && f.profile !== 'casa' ? `<label class="row between card soft" style="padding:14px"><span><b>Entra na conta proporcional?</b><div class="small muted">Desligue para deixar este ganho 100% no seu pessoal.</div></span><span class="switch"><input type="checkbox" id="f-prop" ${f.proportional ? 'checked' : ''}><i></i></span></label>` : ''}
@@ -285,7 +282,7 @@ function openFixedPay(id) {
   const m = openModal(`${modalHead(`Pagar ${esc(f.name)}`)}<div class="modal-body stack">
     ${n ? `<div class="confirm-banner">Parcela ${n}/${f.financing.total} do financiamento</div>` : ''}
     ${moneyField('y-amount', f.amount, { big: true })}
-    <div class="fields"><label class="field"><span>Forma de pagamento</span><select class="input" id="y-pay">${paymentOptions().map(o => `<option value="${o.id}" ${o.id === 'pix' ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>
+    <div class="fields"><label class="field"><span>Forma de pagamento</span><select class="input" id="y-pay">${paymentOptions('casa').map(o => `<option value="${o.id}" ${o.id === 'pix' ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>
     <label class="field"><span>Data do pagamento</span><input class="input" type="date" id="y-date" value="${todayISO() < due && ym === curMonth() ? todayISO() : (ym === curMonth() ? todayISO() : due)}"></label></div>
     <label class="row small muted"><input type="checkbox" id="y-upd" checked> Usar este valor como estimativa dos próximos meses</label></div>
     <div class="modal-foot"><button class="btn line" data-act="close">Cancelar</button><button class="btn" id="y-ok">Marcar como pago</button></div>`, { sm: true });
@@ -303,7 +300,7 @@ function openCard(id) {
   const c = id ? cardById(id) : { name: '', owner: UI.profile, bank: '', last4: '', closingDay: 25, dueDay: 5, limit: 0 };
   const m = openModal(`${modalHead(id ? 'Editar cartão' : 'Novo cartão')}<div class="modal-body"><div class="fields">
     <label class="field full"><span>Nome</span><input class="input" id="c-name" value="${esc(c.name)}" placeholder="Ex.: Cartão da Thaís"></label>
-    <label class="field"><span>De quem é</span><select class="input" id="c-owner">${['thais', 'romulo', 'casa'].map(o => `<option value="${o}" ${c.owner === o ? 'selected' : ''}>${o === 'casa' ? 'Conjunto (Nossa Casa)' : PROFILES[o].name}</option>`).join('')}</select></label>
+    <div class="field"><span class="small muted" style="font-weight:600">De quem é</span><div class="input" style="background:#fff">${c.owner === 'casa' || (!c.owner && UI.profile === 'casa') ? 'Conjunto (Nossa Casa)' : PROFILES[c.owner || UI.profile].name}</div></div>
     <label class="field"><span>Banco</span><input class="input" id="c-bank" value="${esc(c.bank)}" placeholder="Ex.: Nubank"></label>
     <label class="field"><span>Últimos 4 dígitos</span><input class="input" id="c-last4" maxlength="4" inputmode="numeric" value="${esc(c.last4)}"></label>
     <label class="field"><span>Limite</span>${moneyField('c-limit', c.limit, { placeholder: 'Opcional' })}</label>
@@ -313,7 +310,7 @@ function openCard(id) {
   <div class="modal-foot">${id && !id.startsWith('card_') ? '<button class="btn danger" id="c-del" style="margin-right:auto">Excluir</button>' : ''}<button class="btn line" data-act="close">Cancelar</button><button class="btn" id="c-save">Salvar</button></div>`);
   m.querySelector('#c-del')?.addEventListener('click', () => confirmModal('Excluir este cartão? As compras feitas nele continuam no extrato.', 'Excluir', () => del('casa', 'cards', id)));
   m.querySelector('#c-save').addEventListener('click', () => {
-    put('casa', 'cards', { ...c, name: val(m, '#c-name').trim() || 'Cartão', owner: val(m, '#c-owner'), bank: val(m, '#c-bank').trim(), last4: val(m, '#c-last4').replace(/\D/g, '').slice(0, 4), limit: parseMoney(val(m, '#c-limit')), closingDay: Math.min(31, Math.max(1, Number(val(m, '#c-close')) || 1)), dueDay: Math.min(31, Math.max(1, Number(val(m, '#c-due')) || 10)) });
+    put('casa', 'cards', { ...c, name: val(m, '#c-name').trim() || 'Cartão', owner: c.owner || UI.profile, bank: val(m, '#c-bank').trim(), last4: val(m, '#c-last4').replace(/\D/g, '').slice(0, 4), limit: parseMoney(val(m, '#c-limit')), closingDay: Math.min(31, Math.max(1, Number(val(m, '#c-close')) || 1)), dueDay: Math.min(31, Math.max(1, Number(val(m, '#c-due')) || 10)) });
     closeModal(); toast('Cartão salvo'); render();
   });
 }
@@ -433,7 +430,7 @@ const ACTIONS = {
   'lock-now': async () => { const p = UI.profile; await lock(p); render(); },
   ftype: d => { UI.ftype = d.k; render(); },
   'f-type': d => { F.type = d.k; F.category = null; if (d.k === 'transferencia') F.payment = 'pix'; else if (d.k === 'despesa' && !F.payment) F.payment = defaultPayment(F.profile); drawTxForm(); },
-  'f-prof': d => { F.profile = d.p; F.category = null; drawTxForm(); },
+  'f-prof': d => { F.profile = d.p; F.category = null; if (F.type === 'despesa' && !paymentOptions(d.p).some(o => o.id === F.payment)) F.payment = defaultPayment(d.p); drawTxForm(); },
   'f-cat': d => { F.category = d.c; drawTxForm(); },
   'f-sub': d => { F.sub = d.s; drawTxForm(); },
   'f-store': d => {

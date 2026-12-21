@@ -29,7 +29,7 @@ function incomeSourcesHTML(p, ym) {
       return `<div class="src-card">
         <div class="row between"><div><b>${esc(src.name)}</b>${src.note ? `<div class="small muted">${esc(src.note)}</div>` : ''}</div><button class="icon-btn" data-act="src-edit" data-src="${src.id}" aria-label="Editar">${ic('pencil')}</button></div>
         ${body}
-        <div class="row between small" style="margin-top:12px"><label class="row" style="gap:8px"><span class="switch"><input type="checkbox" data-act="src-prop" data-src="${src.id}" ${prop ? 'checked' : ''}><i></i></span>Entra na divisão</label><span>Total <b class="num">${money(total)}</b></span></div>
+        <div class="row between small" style="margin-top:12px"><label class="row" style="gap:8px"><span class="switch"><input type="checkbox" data-act="src-prop" data-src="${src.id}" ${prop ? 'checked' : ''}><i></i></span>Conta na renda do mês</label><span>Total <b class="num">${money(total)}</b></span></div>
       </div>`;
     }).join('')}</div></div>`;
 }
@@ -78,7 +78,7 @@ VIEWS.casamento = () => {
   const total = sum(items, w => w.total), paid = sum(items, w => Math.min(w.paid || 0, w.total || 0)), left = round2(total - paid);
   const next = items.find(w => weddingStatus(w).k !== 'pago' && w.deadline);
   return `<div class="grid g3">
-    <div class="card hero"><div class="label">${ic('gem')} Total do casamento</div><div class="big num">${money(total)}</div><div class="small" style="opacity:.92;margin-top:10px">${items.length} item(ns) · fora do saldo e das despesas do mês</div></div>
+    <div class="card hero"><div class="label">${ic('rings')} Total do casamento</div><div class="big num">${money(total)}</div><div class="small" style="opacity:.92;margin-top:10px">${items.length} item(ns) · fora do saldo e das despesas do mês</div></div>
     <div class="card stat"><div class="label"><span class="dot-ic">${ic('check')}</span>Já pago</div><div class="val num pos">${money(paid)}</div><div class="sub">${total ? pct(paid / total * 100) + ' do total' : '—'}</div></div>
     <div class="card stat"><div class="label"><span class="dot-ic">${ic('hourglass')}</span>Falta pagar</div><div class="val num" style="color:#a87412">${money(left)}</div><div class="sub">${next ? `Próximo: ${esc(next.what)} até ${dateBR(next.deadline)}` : 'Nada pendente'}</div></div>
   </div>
@@ -88,7 +88,7 @@ VIEWS.casamento = () => {
       <b class="ellipsis">${esc(w.what)}</b><span class="w-sup ellipsis">${esc(w.supplier || '—')}</span><span class="w-tot num">${money(w.total)}</span><span class="w-paid num">${money(w.paid)}</span>
       <b class="num" style="color:${st.left > 0 ? '#a87412' : 'var(--ok)'}">${money(st.left)}</b><span class="w-date">${w.deadline ? dateBR(w.deadline) : '—'}</span>
       <span class="row" style="gap:6px;justify-content:flex-end"><span class="pill ${st.cls}">${st.label}</span>${st.k !== 'pago' ? `<button class="btn sm" data-act="wed-pay" data-id="${w.id}">Pagar</button>` : ''}</span></div>`; }).join('')}`
-    : `<div class="empty"><div class="e-ic">${ic('gem')}</div>Adicione os itens do casamento um a um ou importe a planilha de vocês.<br><span class="small">Os valores daqui não entram no saldo nem nas despesas do mês da tela inicial.</span></div>`}
+    : `<div class="empty"><div class="e-ic">${ic('rings')}</div>Adicione os itens do casamento um a um ou importe a planilha de vocês.<br><span class="small">Os valores daqui não entram no saldo nem nas despesas do mês da tela inicial.</span></div>`}
   </div>`;
 };
 function openWedding(id) {
@@ -173,8 +173,8 @@ function rowsToWedding(rows) {
 function openWeddingImport() {
   let parsed = [];
   const m = openModal(`${modalHead('Importar planilha do casamento')}<div class="modal-body stack">
-    <p class="small muted">No Excel ou no Google Planilhas, selecione as linhas (com o cabeçalho), copie e cole abaixo. Também dá para escolher um arquivo .csv. As colunas são reconhecidas pelo nome: <b>O que é, Fornecedor, Valor total, Entrada/Pago, Falta pagar, Data limite</b>.</p>
-    <label class="btn sm line" style="align-self:flex-start">${ic('file-text')} Escolher arquivo CSV<input type="file" id="wi-file" accept=".csv,.tsv,.txt,text/csv" hidden></label>
+    <p class="small muted">Envie o PDF com os fornecedores, ou, no Excel ou no Google Planilhas, selecione as linhas (com o cabeçalho), copie e cole abaixo. Também dá para escolher um arquivo .csv. As colunas são reconhecidas pelo nome: <b>O que é, Fornecedor, Valor total, Entrada/Pago, Falta pagar, Data limite</b>.</p>
+    <div class="row wrap"><label class="btn sm">${ic('file-up', 18)} Importar PDF<input type="file" id="wi-pdf" accept="application/pdf,.pdf" hidden></label><label class="btn sm line">${ic('file-text', 18)} Arquivo CSV<input type="file" id="wi-file" accept=".csv,.tsv,.txt,text/csv" hidden></label></div>
     <textarea class="input" id="wi-text" rows="7" placeholder="O que é;Fornecedor;Valor total;Entrada;Data limite&#10;Buffet;Sabor & Arte;25.000,00;5.000,00;10/05/2027"></textarea>
     <div id="wi-prev" class="small"></div></div>
     <div class="modal-foot"><button class="btn line" data-act="close">Cancelar</button><button class="btn" id="wi-ok" disabled>Importar</button></div>`);
@@ -189,6 +189,16 @@ function openWeddingImport() {
     const f = e.target.files[0]; if (!f) return;
     if (/\.xlsx?$/i.test(f.name)) { toast('Para Excel, copie as células e cole aqui, ou salve como CSV.'); return; }
     m.querySelector('#wi-text').value = await f.text(); prev();
+  });
+  m.querySelector('#wi-pdf').addEventListener('change', async e => {
+    const f = e.target.files[0]; if (!f) return;
+    m.querySelector('#wi-prev').innerHTML = '<span class="muted">Lendo o PDF…</span>';
+    try {
+      const tsv = linesToWeddingTSV(await pdfLines(f));
+      if (!tsv) { m.querySelector('#wi-prev').innerHTML = '<span class="neg">Não encontrei fornecedores com valores neste PDF. Se for um PDF escaneado (foto), copie os dados para uma planilha.</span>'; return; }
+      m.querySelector('#wi-text').value = tsv; prev();
+      toast('PDF lido. Confira a prévia e ajuste o texto se precisar.');
+    } catch (err) { console.warn(err); m.querySelector('#wi-prev').innerHTML = '<span class="neg">Não consegui abrir este PDF.</span>'; }
   });
   m.querySelector('#wi-ok').addEventListener('click', () => { parsed.forEach(w => put('casa', 'wedding', { ...w })); closeModal(); toast(`${parsed.length} item(ns) importado(s)`); render(); });
 }
@@ -252,4 +262,99 @@ Object.assign(ACTIONS, {
   'f-newstore': () => openNewStore(st => { if (st && F) { F.store = st.id; drawTxForm(); } }),
   'store-edit': d => openNewStore(() => render(), getItem('casa', 'stores', d.id)),
   'store-new': () => openNewStore(() => render()),
+});
+
+/* =================== categorias próprias =================== */
+function openCategory(profile, existing, onDone) {
+  const c = existing || { name: '', icon: 'tag', color: CAT_COLOR_CHOICES[5] };
+  let icon = c.icon, color = c.color;
+  const { m, close } = openSub(`<div class="modal-head"><h3>${existing ? 'Editar categoria' : 'Nova categoria'}</h3><button class="icon-btn" id="nc-x">${ic('x')}</button></div><div class="modal-body stack">
+    <div class="row"><span class="cat-ic" id="nc-prev" style="width:52px;height:52px;border-radius:16px"></span><label class="field grow"><span>Nome</span><input class="input" id="nc-name" value="${esc(c.name)}" placeholder="Ex.: Academia"></label></div>
+    <div><div class="small muted" style="font-weight:600;margin-bottom:8px">Ícone</div><div class="icon-grid" id="nc-icons">${CAT_ICON_CHOICES.map(i => `<button type="button" data-i="${i}" class="${i === icon ? 'active' : ''}">${ic(i, 20)}</button>`).join('')}</div></div>
+    <div><div class="small muted" style="font-weight:600;margin-bottom:8px">Cor de fundo</div><div class="color-row" id="nc-colors">${CAT_COLOR_CHOICES.map(k => `<button type="button" data-c="${k}" class="${k === color ? 'active' : ''}" style="background:${k}"></button>`).join('')}</div></div>
+    <p class="small muted">${profile === 'casa' ? 'Fica disponível na Nossa Casa.' : `Fica só no perfil de ${PROFILES[profile].name}.`}</p></div>
+    <div class="modal-foot">${existing ? `<button class="btn danger" id="nc-del" style="margin-right:auto">Excluir</button>` : ''}<button class="btn line" id="nc-cancel">Cancelar</button><button class="btn" id="nc-ok">Salvar</button></div>`);
+  const draw = () => { const p = m.querySelector('#nc-prev'); p.style.background = color + '33'; p.innerHTML = ic(icon, 24); };
+  draw();
+  m.querySelector('#nc-icons').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; icon = b.dataset.i; $$('#nc-icons button').forEach(x => x.classList.toggle('active', x === b)); draw(); });
+  m.querySelector('#nc-colors').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; color = b.dataset.c; $$('#nc-colors button').forEach(x => x.classList.toggle('active', x === b)); draw(); });
+  m.querySelector('#nc-x').addEventListener('click', close); m.querySelector('#nc-cancel').addEventListener('click', close);
+  m.querySelector('#nc-del')?.addEventListener('click', () => { del(profile, 'cats', c.id); close(); toast('Categoria excluída. Os lançamentos dela continuam no extrato.'); onDone && onDone(null); });
+  m.querySelector('#nc-ok').addEventListener('click', () => {
+    const name = val(m, '#nc-name').trim(); if (!name) return toast('Dê um nome para a categoria');
+    const item = put(profile, 'cats', { ...c, id: c.id || 'c_' + uid(), name, icon, color });
+    close(); toast('Categoria salva'); onDone && onDone(item);
+  });
+}
+function categoriesCardHTML(p) {
+  const list = all(p, 'cats');
+  return `<div class="card"><div class="card-title"><h3>Minhas categorias</h3><button class="btn sm ghost" data-act="cat-new">+ Nova categoria</button></div>
+    ${list.length ? `<div class="chips">${list.map(c => `<button class="chip" data-act="cat-edit" data-id="${c.id}"><span class="cat-ic" style="width:24px;height:24px;border-radius:8px;background:${c.color}33">${ic(c.icon, 15)}</span>${esc(c.name)}</button>`).join('')}</div>`
+      : `<p class="small muted">Crie categorias com ícone e cor para ${p === 'casa' ? 'a casa' : 'o seu perfil'}.</p>`}</div>`;
+}
+
+/* =================== PDF do casamento =================== */
+let PDFJS = null;
+async function loadPdfJs() {
+  if (PDFJS) return PDFJS;
+  PDFJS = await import(new URL('vendor/pdfjs/pdf.min.mjs', location.href).href);
+  PDFJS.GlobalWorkerOptions.workerSrc = new URL('vendor/pdfjs/pdf.worker.min.mjs', location.href).href;
+  return PDFJS;
+}
+async function pdfLines(file) {
+  const lib = await loadPdfJs();
+  const doc = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const lines = [];
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n), tc = await page.getTextContent();
+    const rows = [];
+    for (const it of tc.items) {
+      if (!it.str || !it.str.trim()) continue;
+      const x = it.transform[4], y = it.transform[5];
+      let r = rows.find(r => Math.abs(r.y - y) < 3);
+      if (!r) { r = { y, items: [] }; rows.push(r); }
+      r.items.push({ x, s: it.str });
+    }
+    rows.sort((a, b) => b.y - a.y).forEach(r => lines.push(r.items.sort((a, b) => a.x - b.x).map(i => i.s.trim()).join('  ')));
+  }
+  return lines;
+}
+const MONEY_RE = /(?:R\$\s*)?-?\d{1,3}(?:\.\d{3})*,\d{2}|R\$\s*-?\d+(?:,\d{1,2})?/g;
+const DATE_RE = /\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/;
+function linesToWeddingTSV(lines) {
+  let order = null;
+  const out = [['O que é', 'Fornecedor', 'Valor total', 'Pago', 'Data limite'].join('\t')];
+  for (const raw of lines) {
+    const ln = norm(raw);
+    const money = raw.match(MONEY_RE) || [];
+    if (!money.length) {
+      // cabeçalho: descobre a ordem das colunas de valor
+      const keys = [['total', /(total|valor|contrato|orcamento)/], ['paid', /(pago|paga|entrada|sinal|quitad|adiant)/], ['left', /(falta|restante|saldo|a pagar|pendente)/]]
+        .map(([k, re]) => ({ k, i: ln.search(re) })).filter(o => o.i >= 0).sort((a, b) => a.i - b.i).map(o => o.k);
+      if (keys.length >= 2) order = keys;
+      continue;
+    }
+    let text = raw.replace(MONEY_RE, ' ').replace(DATE_RE, ' ').replace(/\s{2,}/g, '  ').replace(/^[\s\-–|:;.]+|[\s\-–|:;.]+$/g, '').trim();
+    if (!text || /^(total|subtotal|soma|saldo geral)/i.test(norm(text))) continue;
+    const vals = money.map(parseMoney);
+    let total = 0, paid = 0, left = 0;
+    if (order && order.length >= vals.length) { order.slice(0, vals.length).forEach((k, i) => { if (k === 'total') total = vals[i]; if (k === 'paid') paid = vals[i]; if (k === 'left') left = vals[i]; }); }
+    else if (vals.length >= 3) { [total, paid, left] = vals; if (Math.abs(paid + left - total) > 1) { const s = [...vals].sort((a, b) => b - a); total = s[0]; paid = s[1]; left = total - paid; } }
+    else if (vals.length === 2) { [paid, left] = vals; }
+    else { total = vals[0]; }
+    if (!total) total = paid + left;
+    if (!paid && left && total) paid = Math.max(total - left, 0);
+    const parts = text.split(/\s{2,}|\s[-–|]\s/).map(t => t.trim()).filter(Boolean);
+    const what = parts[0], supplier = parts.length > 1 ? parts.slice(1).join(' ') : parts[0];
+    const d = raw.match(DATE_RE);
+    const fmt = v => v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    out.push([what, supplier, fmt(round2(total)), fmt(round2(paid)), d ? d[0] : ''].join('\t'));
+  }
+  return out.length > 1 ? out.join('\n') : '';
+}
+
+Object.assign(ACTIONS, {
+  'f-newcat': () => openCategory(F.profile, null, c => { if (c && F) { F.category = c.id; drawTxForm(); } }),
+  'cat-new': () => openCategory(UI.profile, null, () => render()),
+  'cat-edit': d => openCategory(UI.profile, getItem(UI.profile, 'cats', d.id), () => render()),
 });
