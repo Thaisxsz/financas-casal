@@ -15,16 +15,16 @@ if (!PROFILES[UI.profile]) UI.profile = 'casa';
 
 function navItems(p) {
   return [
-    ['dashboard', '🏠', 'Dashboard'],
-    ['graficos', '📊', 'Gráficos'],
-    ['transacoes', '🧾', 'Transações'],
-    p === 'casa' && ['fixos', '📅', 'Gastos Fixos'],
-    p === 'casa' && ['casamento', '💍', 'Casamento'],
-    ['cartoes', '💳', 'Cartões'],
-    ['caixinhas', '🐷', 'Caixinhas'],
-    p !== 'casa' && ['ganhos', '🤝', 'Ganhos e Repasse'],
-    ['relatorio', '🖨️', 'Relatório PDF'],
-    ['perfil', '⚙️', 'Perfil e ajustes'],
+    ['dashboard', '' + ic('house') + '', 'Dashboard'],
+    ['graficos', '' + ic('chart-pie') + '', 'Gráficos'],
+    ['transacoes', '' + ic('receipt') + '', 'Transações'],
+    p === 'casa' && ['fixos', '' + ic('calendar') + '', 'Gastos Fixos'],
+    p === 'casa' && ['casamento', '' + ic('gem') + '', 'Casamento'],
+    ['cartoes', '' + ic('credit-card') + '', 'Cartões'],
+    ['caixinhas', '' + ic('piggy-bank') + '', 'Caixinhas'],
+    p !== 'casa' && ['ganhos', '' + ic('handshake') + '', 'Ganhos e Repasse'],
+    ['relatorio', '' + ic('printer') + '', 'Relatório PDF'],
+    ['perfil', '' + ic('settings') + '', 'Perfil e ajustes'],
   ].filter(Boolean);
 }
 
@@ -42,11 +42,11 @@ function render() {
   $('#app').innerHTML = `
   <div class="shell">
     <aside class="sidebar">
-      <div class="brand"><span class="brand-dot">❤</span> Nossas Finanças</div>
+      <div class="brand"><span class="brand-dot">${ic('heart')}</span> Nossas Finanças</div>
       ${items.map(([id, ic, label]) => `<button class="nav-item ${UI.view === id ? 'active' : ''}" data-act="nav" data-v="${id}"><span class="ic">${ic}</span>${label}</button>`).join('')}
       <div class="spacer"></div>
       <div class="small muted row" style="padding:0 12px"><span id="sync-dot" class="sync-dot"></span>${Sync.enabled() ? 'Sincronizado online' : 'Só neste aparelho'}</div>
-      ${PROFILES[p].private ? `<button class="nav-item" data-act="lock-now"><span class="ic">🔒</span>Bloquear perfil</button>` : ''}
+      ${PROFILES[p].private ? `<button class="nav-item" data-act="lock-now"><span class="ic">${ic('lock')}</span>Bloquear perfil</button>` : ''}
     </aside>
     <main class="main">
       <div class="topbar">
@@ -58,17 +58,17 @@ function render() {
     </main>
   </div>
   <nav class="bottom-nav">
-    ${[['dashboard', '🏠', 'Início'], ['transacoes', '🧾', 'Transações'], null, ['graficos', '📊', 'Análises'], ['perfil', '👤', 'Perfil']].map(i => i ? `<button class="${UI.view === i[0] ? 'active' : ''}" data-act="nav" data-v="${i[0]}"><span class="ic">${i[1]}</span>${i[2]}</button>` : '<span></span>').join('')}
+    ${[['dashboard', '' + ic('house') + '', 'Início'], ['transacoes', '' + ic('receipt') + '', 'Transações'], null, ['graficos', '' + ic('chart-pie') + '', 'Análises'], ['perfil', '' + ic('user') + '', 'Perfil']].map(i => i ? `<button class="${UI.view === i[0] ? 'active' : ''}" data-act="nav" data-v="${i[0]}"><span class="ic">${i[1]}</span>${i[2]}</button>` : '<span></span>').join('')}
   </nav>
   <button class="fab" data-act="fab" aria-label="Novo lançamento">${UI.fab ? '×' : '+'}</button>
-  ${UI.fab ? `<div class="fab-menu"><button data-act="new-voice">🎙️ Lançar por áudio</button><button data-act="new-tx">✍️ Novo gasto</button><button data-act="new-tx" data-type="receita">💰 Nova receita</button>${p !== 'casa' ? '<button data-act="new-tx" data-type="transferencia">🏡 Transferir para a Casa</button>' : ''}</div>` : ''}`;
+  ${UI.fab ? `<div class="fab-menu"><button data-act="new-voice">${ic('mic')} Lançar por áudio</button><button data-act="new-tx">${ic('pen-line')} Novo gasto</button><button data-act="new-tx" data-type="receita">${ic('coins')} Nova receita</button>${p !== 'casa' ? '<button data-act="new-tx" data-type="transferencia">' + ic('house-heart') + ' Transferir para a Casa</button>' : ''}</div>` : ''}`;
   Sync.setStatus(Sync.status);
 }
 
 function switcherHTML() {
   return `<div class="switcher">${['thais', 'romulo', 'casa'].map(id => {
     const pr = PROFILES[id];
-    return `<button class="${UI.profile === id ? 'active' : ''}" data-act="switch" data-p="${id}"><span class="avatar ${id}">${id === 'casa' ? '🏡' : pr.short}</span>${pr.name}${pr.private && !isOpen(id) ? ' <span class="lock-badge">🔒</span>' : ''}</button>`;
+    return `<button class="${UI.profile === id ? 'active' : ''}" data-act="switch" data-p="${id}"><span class="avatar ${id}">${id === 'casa' ? '' + ic('house-heart') + '' : pr.short}</span>${pr.name}${pr.private && !isOpen(id) ? ' <span class="lock-badge">' + ic('lock') + '</span>' : ''}</button>`;
   }).join('')}</div>`;
 }
 function monthPickerHTML() {
@@ -88,13 +88,13 @@ function lockScreen(p) {
   const dots = [0, 1, 2, 3].map(i => `<i class="${i < UI.pin.length ? 'on' : ''}"></i>`).join('');
   return `<div class="lock-screen"><div class="lock-card">
     <div style="margin-bottom:22px">${switcherHTML()}</div>
-    <div class="lock-ic">${UI.pinBusy ? '⏳' : '🔒'}</div>
+    <div class="lock-ic">${UI.pinBusy ? '' + ic('hourglass') + '' : '' + ic('lock') + ''}</div>
     <h2>${esc(title)}</h2><p class="muted">${sub}</p>
     <div class="pin-dots" id="pin-dots">${dots}</div>
     <div class="keypad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-act="pin" data-k="${n}">${n}</button>`).join('')}
       <button class="plain" data-act="${p === 'casa' ? 'switch' : 'pin-forgot'}" data-p="thais">${p === 'casa' ? '' : (hasPin(p) ? 'Esqueci' : '')}</button>
       <button data-act="pin" data-k="0">0</button>
-      <button class="plain" data-act="pin" data-k="del">⌫</button></div>
+      <button class="plain" data-act="pin" data-k="del">${ic('delete')}</button></div>
     <p class="small muted" style="margin-top:22px">${p === 'casa' ? '' : 'Seus dados ficam criptografados com este PIN. Ninguém, nem o outro perfil, consegue lê-los sem ele.'}</p>
   </div></div>`;
 }
@@ -146,18 +146,18 @@ function txRow(t) {
   return `<div class="tx" data-act="edit-tx" data-id="${t.id}" data-p="${t._p || UI.profile}">
     ${logoHTML(t)}
     <div class="grow"><div class="ellipsis" style="font-weight:600">${esc(title)}</div>
-      <div class="meta"><span>${dateBR(t.date)}</span><span style="color:${c.color}">· ${c.icon} ${esc(c.name)}</span>${t.payment ? `<span>· ${esc(paymentLabel(t.payment))}</span>` : ''}${t.inst ? `<span class="pill pend" style="padding:1px 7px">${t.inst.k}/${t.inst.n}</span>` : ''}${t.type === 'receita' && t.proportional === false && UI.profile !== 'casa' ? '<span>· fora da divisão</span>' : ''}${t.from ? `<span>· de ${PROFILES[t.from].name}</span>` : ''}</div></div>
+      <div class="meta"><span>${dateBR(t.date)}</span><span style="color:${c.color}">· ${esc(c.name)}</span>${t.payment ? `<span>· ${esc(paymentLabel(t.payment))}</span>` : ''}${t.inst ? `<span class="pill pend" style="padding:1px 7px">${t.inst.k}/${t.inst.n}</span>` : ''}${t.type === 'receita' && t.proportional === false && UI.profile !== 'casa' ? '<span>· fora da divisão</span>' : ''}${t.from ? `<span>· de ${PROFILES[t.from].name}</span>` : ''}</div></div>
     <div class="amt num ${isInc ? 'pos' : ''}">${isInc ? '+' : '−'} ${money(t.amount)}</div></div>`;
 }
 function txList(txs, { group = true, empty = 'Nenhum lançamento neste mês.' } = {}) {
-  if (!txs.length) return `<div class="empty"><div class="e-ic">🌱</div>${empty}</div>`;
+  if (!txs.length) return `<div class="empty"><div class="e-ic">${ic('sprout')}</div>${empty}</div>`;
   const sorted = [...txs].sort((a, b) => (b.date + b.updatedAt).localeCompare(a.date + a.updatedAt));
   if (!group) return `<div class="list">${sorted.map(txRow).join('')}</div>`;
   let last = '', out = '';
   for (const t of sorted) { if (t.date !== last) { out += `<div class="day-head">${dayLabel(t.date)}</div>`; last = t.date; } out += txRow(t); }
   return `<div class="list">${out}</div>`;
 }
-const catIc = c => `<span class="cat-ic" style="background:${c.color}22">${c.icon}</span>`;
+const catIc = c => `<span class="cat-ic" style="background:${c.color}22">${ic(c.icon, 19)}</span>`;
 
 /* ---------------- telas ---------------- */
 const VIEWS = {
@@ -167,28 +167,28 @@ const VIEWS = {
     const cats = byCategory(txs).filter(c => !c.internal);
     const maxCat = Math.max(...cats.map(c => c.value), 1);
     const sc = [
-      ['cartoes', '💳', 'Cartões de Crédito'],
-      p === 'casa' && ['fixos', '📅', 'Gastos Fixos', true],
-      p === 'casa' && ['casamento', '💍', 'Casamento'],
-      ['graficos', '🧮', 'Despesas por Categoria'],
-      ['caixinhas', '🐷', 'Caixinhas'],
-      p !== 'casa' && ['ganhos', '🤝', 'Meus Ganhos e Repasse', true],
-      ['transacoes', '🧾', 'Extrato'],
+      ['cartoes', '' + ic('credit-card') + '', 'Cartões de Crédito'],
+      p === 'casa' && ['fixos', '' + ic('calendar') + '', 'Gastos Fixos', true],
+      p === 'casa' && ['casamento', '' + ic('gem') + '', 'Casamento'],
+      ['graficos', '' + ic('chart-column') + '', 'Despesas por Categoria'],
+      ['caixinhas', '' + ic('piggy-bank') + '', 'Caixinhas'],
+      p !== 'casa' && ['ganhos', '' + ic('handshake') + '', 'Meus Ganhos e Repasse', true],
+      ['transacoes', '' + ic('receipt') + '', 'Extrato'],
     ].filter(Boolean);
     return `
     <div class="grid g3">
       <div class="card hero"><div class="label">Saldo atual em conta · ${esc(PROFILES[p].name)}</div><div class="big num">${money(bal)}</div>
         <div class="small" style="opacity:.9;margin-top:10px">Atualizado ${dateBR(todayISO())}</div></div>
-      <div class="card stat"><div class="label"><span class="dot-ic" style="background:#e5f4ec">↗</span>Receitas do mês</div><div class="val num pos">${money(t.inc)}</div>
-        <div class="sub">🐷 Caixinhas: <b class="num">${money(boxes)}</b></div></div>
-      <div class="card stat"><div class="label"><span class="dot-ic" style="background:#fbe9ec">↘</span>Despesas do mês</div><div class="val num neg">${money(t.exp)}</div>
+      <div class="card stat"><div class="label"><span class="dot-ic">${ic('arrow-up-right')}</span>Receitas do mês</div><div class="val num pos">${money(t.inc)}</div>
+        <div class="sub">${ic('piggy-bank')} Caixinhas: <b class="num">${money(boxes)}</b></div></div>
+      <div class="card stat"><div class="label"><span class="dot-ic">${ic('arrow-down-right')}</span>Despesas do mês</div><div class="val num neg">${money(t.exp)}</div>
         <div class="sub">Resultado: <b class="num ${t.inc - t.exp >= 0 ? 'pos' : 'neg'}">${money(t.inc - t.exp)}</b></div></div>
     </div>
     <div class="section"><div class="shortcuts">${sc.map(([v, ic, l, f]) => `<button class="shortcut ${f ? 'featured' : ''}" data-act="nav" data-v="${v}"><span class="ic">${ic}</span><b>${l}</b></button>`).join('')}</div></div>
     ${p === 'casa' ? casaDashExtras(ym) : personalDashExtras(p, ym)}
     <div class="grid g2 section">
       <div class="card"><div class="card-title"><h3>Gastos por categoria</h3><button class="btn sm ghost" data-act="nav" data-v="graficos">Ver gráficos</button></div>
-        ${cats.length ? `<div class="stack">${cats.slice(0, 6).map(c => `<div><div class="row between small"><span class="row">${catIc(c)}<b>${esc(c.name)}</b></span><b class="num">${money(c.value)}</b></div><div class="bar" style="margin-top:8px"><i style="width:${c.value / maxCat * 100}%;background:${c.color}"></i></div></div>`).join('')}</div>` : '<div class="empty"><div class="e-ic">📊</div>Sem despesas neste mês ainda.</div>'}
+        ${cats.length ? `<div class="stack">${cats.slice(0, 6).map(c => `<div><div class="row between small"><span class="row">${catIc(c)}<b>${esc(c.name)}</b></span><b class="num">${money(c.value)}</b></div><div class="bar" style="margin-top:8px"><i style="width:${c.value / maxCat * 100}%;background:${c.color}"></i></div></div>`).join('')}</div>` : '<div class="empty"><div class="e-ic">' + ic('chart-pie') + '</div>Sem despesas neste mês ainda.</div>'}
       </div>
       <div class="card"><div class="card-title"><h3>Últimos lançamentos</h3><button class="btn sm ghost" data-act="nav" data-v="transacoes">Ver todos</button></div>
         ${txList(txs.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 6), { group: false, empty: 'Toque no + para lançar o primeiro gasto.' })}</div>
@@ -202,7 +202,7 @@ const VIEWS = {
     const t = monthTotals(txs);
     return `<div class="card">
       <div class="row wrap" style="margin-bottom:10px">
-        <button class="chip ${UI.allTx ? 'active' : ''}" data-act="all-tx">${UI.allTx ? '✓ Todos os meses' : 'Todos os meses'}</button>
+        <button class="chip ${UI.allTx ? 'active' : ''}" data-act="all-tx">${UI.allTx ? '' + ic('check') + ' Todos os meses' : 'Todos os meses'}</button>
         <input class="input grow" style="min-width:200px" placeholder="Buscar loja, categoria, cartão…" value="${esc(UI.q)}" data-input="q">
         <div class="seg" style="min-width:min(280px,100%)">${[['all', 'Todos'], ['despesa', 'Despesas'], ['receita', 'Receitas']].map(([k, l]) => `<button class="${UI.ftype === k ? 'active' : ''}" data-act="ftype" data-k="${k}">${l}</button>`).join('')}</div>
       </div>
@@ -224,9 +224,9 @@ const VIEWS = {
       ${cats.length ? `<div class="legend">${cats.map(c => `<div class="legend-item"><span class="legend-dot" style="background:${c.color}"></span><span class="grow ellipsis">${esc(c.name)}</span><b class="num">${money(c.value)}</b></div>`).join('')}</div>` : '<div class="empty">Sem despesas neste mês.</div>'}</div></div>
     <div class="card section"><div class="card-title"><h3>Detalhamento de Gastos</h3><span class="muted small">${exps.length} gasto(s) · ${money(sum(exps, t => t.amount))}</span></div>
       ${exps.length ? exps.map(t => { const c = findCat(t.category); const st = t.store && findStore(t.store); return `<div class="detail-row" data-act="edit-tx" data-id="${t.id}" data-p="${p}">
-        <span class="sq-ic" style="background:${c.color}1f">${st || t.store ? logoHTML(t) : c.icon}</span>
+        <span class="sq-ic" style="background:${c.color}1f">${st || t.store ? logoHTML(t) : ic(c.icon, 22)}</span>
         <div class="grow" style="min-width:0"><div class="nm ellipsis">${esc(t.desc || st?.name || t.store || c.name)}</div><div class="ct">${esc(c.name)}${t.inst ? ` · parcela ${t.inst.k}/${t.inst.n}` : ''}</div></div>
-        <div class="vl num">${money(t.amount)}</div></div>`; }).join('') : '<div class="empty"><div class="e-ic">🧾</div>Nenhum gasto neste mês.</div>'}</div>
+        <div class="vl num">${money(t.amount)}</div></div>`; }).join('') : '<div class="empty"><div class="e-ic">' + ic('receipt') + '</div>Nenhum gasto neste mês.</div>'}</div>
     ${p === 'casa' ? `<div class="card section"><div class="card-title"><h3>Contribuição do mês</h3><span class="muted small">cota proporcional × transferido/pago</span></div>${contributionChart(ym)}</div>` : ''}
     <div class="card section"><div class="card-title"><h3>Orçado × Realizado</h3><button class="btn sm ghost" data-act="budgets">Editar orçamento</button></div>${budgetBars(budgetRows)}</div>
     <div class="card section"><div class="card-title"><h3>Evolução dos últimos 12 meses</h3></div>
@@ -242,17 +242,17 @@ const VIEWS = {
     const foodBy = FOOD_SUBS.map(s => ({ s, v: sum(food.filter(t => (t.sub || 'Supermercado') === s), t => t.amount) }));
     const groups = Object.entries(FIXED_GROUPS).map(([g, G]) => {
       const rows = st.filter(x => x.f.group === g);
-      return `<div class="card"><div class="card-title"><h3>${G.icon} ${G.name}</h3><button class="btn sm ghost" data-act="fixed-new" data-g="${g}">+ Adicionar</button></div>
+      return `<div class="card"><div class="card-title"><h3 class="row" style="gap:8px">${ic(G.icon, 19)} ${G.name}</h3><button class="btn sm ghost" data-act="fixed-new" data-g="${g}">+ Adicionar</button></div>
         ${rows.length ? rows.map(fixedRow).join('') : `<div class="small muted" style="padding:6px 0 4px">Sugestões: ${G.suggestions.map(s => `<button class="chip" style="margin:3px" data-act="fixed-new" data-g="${g}" data-name="${s}">+ ${s}</button>`).join('')}</div>`}</div>`;
     }).join('');
     return `
     <div class="grid g3">
       <div class="card hero"><div class="label">Gastos fixos de ${MONTHS[Number(ym.slice(5)) - 1]}</div><div class="big num">${money(total)}</div>
         <div class="small" style="margin-top:10px;opacity:.9">${st.filter(s => s.s === 'pago').length} de ${st.length} contas pagas</div></div>
-      <div class="card stat"><div class="label"><span class="dot-ic" style="background:#e5f4ec">✓</span>Pago</div><div class="val num pos">${money(paid)}</div><div class="sub">${st.filter(s => s.s === 'atrasado').length ? `<span class="pill late">${st.filter(s => s.s === 'atrasado').length} atrasada(s)</span>` : 'Nenhuma em atraso'}</div></div>
-      <div class="card stat"><div class="label"><span class="dot-ic" style="background:#fdf2de">⏳</span>Pendente</div><div class="val num" style="color:#a87412">${money(sum(st.filter(s => s.s !== 'pago'), s => s.f.amount))}</div><div class="sub">até o fim do mês</div></div>
+      <div class="card stat"><div class="label"><span class="dot-ic">${ic('check')}</span>Pago</div><div class="val num pos">${money(paid)}</div><div class="sub">${st.filter(s => s.s === 'atrasado').length ? `<span class="pill late">${st.filter(s => s.s === 'atrasado').length} atrasada(s)</span>` : 'Nenhuma em atraso'}</div></div>
+      <div class="card stat"><div class="label"><span class="dot-ic">${ic('hourglass')}</span>Pendente</div><div class="val num" style="color:#a87412">${money(sum(st.filter(s => s.s !== 'pago'), s => s.f.amount))}</div><div class="sub">até o fim do mês</div></div>
     </div>
-    <div class="card soft section"><div class="card-title"><h3>🛒 Alimentação da casa em ${MONTHS[Number(ym.slice(5)) - 1]}</h3><b class="num" style="font-size:1.3rem">${money(sum(food, t => t.amount))}</b></div>
+    <div class="card soft section"><div class="card-title"><h3>${ic('shopping-cart')} Alimentação da casa em ${MONTHS[Number(ym.slice(5)) - 1]}</h3><b class="num" style="font-size:1.3rem">${money(sum(food, t => t.amount))}</b></div>
       <div class="grid auto" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${foodBy.map(f => `<div class="card" style="padding:14px;box-shadow:none"><div class="small muted">${f.s}</div><b class="num">${money(f.v)}</b></div>`).join('')}</div></div>
     <div class="grid g2 section">${groups}</div>`;
   },
@@ -286,12 +286,12 @@ const VIEWS = {
     </div>
     <div class="grid auto section">${boxes.length ? boxes.map(b => {
       const bal = boxBalance(p, b.id); const prog = b.goal ? Math.min(bal / b.goal * 100, 100) : 0;
-      return `<div class="card box-card"><div class="row between"><span class="row"><span class="cat-ic" style="background:var(--c-100)">${b.icon || '🐷'}</span><b>${esc(b.name)}</b></span><button class="icon-btn" data-act="box-edit" data-id="${b.id}" aria-label="Editar">✎</button></div>
+      return `<div class="card box-card"><div class="row between"><span class="row"><span class="cat-ic" style="background:var(--c-100)">${ic(EMOJI_IC[b.icon] || b.icon || 'piggy-bank', 19)}</span><b>${esc(b.name)}</b></span><button class="icon-btn" data-act="box-edit" data-id="${b.id}" aria-label="Editar">${ic('pencil')}</button></div>
         <div class="num" style="font-size:1.5rem;font-weight:700;margin-top:12px">${money(bal)}</div>
         <div class="goal"><span>Meta ${b.goal ? money(b.goal) : '—'}</span><span>${b.goal ? pct(prog) : ''}</span></div>
         <div class="bar"><i style="width:${prog}%"></i></div>
-        <div class="row" style="margin-top:14px"><button class="btn sm grow" data-act="box-move" data-id="${b.id}" data-k="guardar">Guardar</button><button class="btn sm ghost grow" data-act="box-move" data-id="${b.id}" data-k="resgatar">Resgatar</button><button class="btn sm line" data-act="box-move" data-id="${b.id}" data-k="rendimento" title="Registrar rendimento">📈</button></div></div>`;
-    }).join('') : `<div class="card"><div class="empty"><div class="e-ic">🐷</div>Crie sua primeira caixinha.<br><div class="chips" style="justify-content:center;margin-top:12px">${(p === 'casa' ? ['Reserva de Emergência', 'Viagem', 'Reforma/Móveis', 'Amortização do Financiamento'] : ['Reserva de Emergência', 'Viagem', 'Curso', 'Presentes']).map(n => `<button class="chip" data-act="box-edit" data-name="${n}">+ ${n}</button>`).join('')}</div></div></div>`}</div>`;
+        <div class="row" style="margin-top:14px"><button class="btn sm grow" data-act="box-move" data-id="${b.id}" data-k="guardar">Guardar</button><button class="btn sm ghost grow" data-act="box-move" data-id="${b.id}" data-k="resgatar">Resgatar</button><button class="btn sm line" data-act="box-move" data-id="${b.id}" data-k="rendimento" title="Registrar rendimento">${ic('trending-up')}</button></div></div>`;
+    }).join('') : `<div class="card"><div class="empty"><div class="e-ic">${ic('piggy-bank')}</div>Crie sua primeira caixinha.<br><div class="chips" style="justify-content:center;margin-top:12px">${(p === 'casa' ? ['Reserva de Emergência', 'Viagem', 'Reforma/Móveis', 'Amortização do Financiamento'] : ['Reserva de Emergência', 'Viagem', 'Curso', 'Presentes']).map(n => `<button class="chip" data-act="box-edit" data-name="${n}">+ ${n}</button>`).join('')}</div></div></div>`}</div>`;
   },
 
   ganhos(p) {
@@ -310,7 +310,7 @@ const VIEWS = {
         <div style="border-top:1px solid rgba(255,255,255,.35);margin:14px 0 10px"></div>
         <div class="label">Valor a transferir para Nossa Casa</div><div class="big num">${money(owe)}</div>
         <div class="small" style="opacity:.95;margin-top:4px">Já transferido: ${money(sent)} · Sobra livre para você: <b>${money(allInc - owe)}</b></div>
-        <div style="margin-top:14px">${done ? `<span class="pill ok" style="background:#fff">✓ Acerto concluído em ${dateBR(done.date)}</span>` : `<button class="btn" style="background:#fff;color:var(--c-700)" data-act="settle" ${left <= 0 ? 'disabled' : ''}>Confirmar transferência para Nossa Casa${left > 0 && sent > 0 ? ` (${money(left)})` : ''}</button>`}</div>
+        <div style="margin-top:14px">${done ? `<span class="pill ok" style="background:#fff">${ic('check')} Acerto concluído em ${dateBR(done.date)}</span>` : `<button class="btn" style="background:#fff;color:var(--c-700)" data-act="settle" ${left <= 0 ? 'disabled' : ''}>Confirmar transferência para Nossa Casa${left > 0 && sent > 0 ? ` (${money(left)})` : ''}</button>`}</div>
       </div>
       <div class="card"><h3>Como a divisão é calculada</h3>
         <p class="small muted">Vocês dividem a casa na proporção da renda. ${esc(PROFILES[other].name)} não vê suas fontes de renda: o app usa só o total que você marcar como “entra na divisão”.</p>
@@ -333,9 +333,9 @@ const VIEWS = {
     const c = Sync.cfg();
     return `<div class="grid g2">
       <div class="card"><h3>Perfis</h3><p class="small muted">Troque de perfil no topo da tela. Ao sair de um perfil pessoal ele é bloqueado, e também depois de 3 minutos sem uso.</p>
-        <div class="stack">${['thais', 'romulo', 'casa'].map(id => `<button class="nav-item ${UI.profile === id ? 'active' : ''}" data-act="switch" data-p="${id}"><span class="avatar ${id}">${id === 'casa' ? '🏡' : PROFILES[id].short}</span>${PROFILES[id].name}<span class="grow"></span><span class="small muted">${PROFILES[id].private ? (hasPin(id) ? '🔒 PIN' : 'sem PIN') : (kvGet('casa', 'casaPin', null) ? '🔒 PIN da casa' : 'acesso livre')}</span></button>`).join('')}</div>
+        <div class="stack">${['thais', 'romulo', 'casa'].map(id => `<button class="nav-item ${UI.profile === id ? 'active' : ''}" data-act="switch" data-p="${id}"><span class="avatar ${id}">${id === 'casa' ? '' + ic('house-heart') + '' : PROFILES[id].short}</span>${PROFILES[id].name}<span class="grow"></span><span class="small muted">${PROFILES[id].private ? (hasPin(id) ? '' + ic('lock') + ' PIN' : 'sem PIN') : (kvGet('casa', 'casaPin', null) ? '' + ic('lock') + ' PIN da casa' : 'acesso livre')}</span></button>`).join('')}</div>
         <div class="row wrap" style="margin-top:14px">
-          ${PROFILES[p].private ? '<button class="btn sm" data-act="pin-change">Trocar meu PIN</button><button class="btn sm line" data-act="lock-now">🔒 Bloquear agora</button>' : `<button class="btn sm" data-act="casa-pin">${kvGet('casa', 'casaPin', null) ? 'Trocar/remover PIN da casa' : 'Criar PIN da casa (opcional)'}</button>`}
+          ${PROFILES[p].private ? '<button class="btn sm" data-act="pin-change">Trocar meu PIN</button><button class="btn sm line" data-act="lock-now">' + ic('lock') + ' Bloquear agora</button>' : `<button class="btn sm" data-act="casa-pin">${kvGet('casa', 'casaPin', null) ? 'Trocar/remover PIN da casa' : 'Criar PIN da casa (opcional)'}</button>`}
         </div></div>
       <div class="card"><h3>Atalhos</h3><div class="shortcuts" style="margin-top:12px">${navItems(p).filter(i => !['dashboard', 'perfil'].includes(i[0])).map(([v, ic, l]) => `<button class="shortcut" data-act="nav" data-v="${v}"><span class="ic">${ic}</span><b>${l}</b></button>`).join('')}</div></div>
       <div class="card"><h3>Sincronização entre celulares</h3>
@@ -360,16 +360,16 @@ function casaDashExtras(ym) {
   const pend = all('casa', 'fixed').filter(f => fixedActiveIn(f, ym)).map(f => ({ f, ...fixedStatus(f, ym) })).filter(x => x.s !== 'pago').sort((a, b) => a.due.localeCompare(b.due));
   return `<div class="grid g2 section">
     <div class="card"><div class="card-title"><h3>Acerto do mês</h3><span class="muted small">casa: ${money(sp.house)}</span></div>
-      ${PEOPLE.map(p => { const done = kvGet('casa', `settle:${p}:${ym}`, null); const c = contributed(p, ym).total; return `<div class="row" style="padding:8px 0"><span class="avatar ${p}">${PROFILES[p].short}</span><div class="grow"><b>${PROFILES[p].name}</b><div class="small muted">${pct(sp.share[p] * 100)} · cota ${money(sp.owe[p])}</div></div>${done ? '<span class="pill ok">✓ acerto concluído</span>' : `<span class="pill pend">${money(c)} recebido</span>`}</div>`; }).join('')}
+      ${PEOPLE.map(p => { const done = kvGet('casa', `settle:${p}:${ym}`, null); const c = contributed(p, ym).total; return `<div class="row" style="padding:8px 0"><span class="avatar ${p}">${PROFILES[p].short}</span><div class="grow"><b>${PROFILES[p].name}</b><div class="small muted">${pct(sp.share[p] * 100)} · cota ${money(sp.owe[p])}</div></div>${done ? '<span class="pill ok">' + ic('check') + ' acerto concluído</span>' : `<span class="pill pend">${money(c)} recebido</span>`}</div>`; }).join('')}
     </div>
     <div class="card"><div class="card-title"><h3>Contas a pagar</h3><button class="btn sm ghost" data-act="nav" data-v="fixos">Gastos fixos</button></div>
-      ${pend.length ? pend.slice(0, 5).map(fixedRow).join('') : `<div class="empty"><div class="e-ic">✅</div>${all('casa', 'fixed').length ? 'Tudo pago neste mês!' : 'Cadastre as contas fixas da casa.'}</div>`}</div>
+      ${pend.length ? pend.slice(0, 5).map(fixedRow).join('') : `<div class="empty"><div class="e-ic">${ic('circle-check')}</div>${all('casa', 'fixed').length ? 'Tudo pago neste mês!' : 'Cadastre as contas fixas da casa.'}</div>`}</div>
   </div>`;
 }
 function personalDashExtras(p, ym) {
   const sp = splitFor(ym), done = kvGet('casa', `settle:${p}:${ym}`, null);
-  return `<div class="card soft section"><div class="row between wrap"><div><h3>🤝 Repasse para Nossa Casa</h3><div class="small muted" style="margin-top:4px">Sua fatia: ${pct(sp.share[p] * 100)} · valor do mês: <b>${money(sp.owe[p])}</b></div></div>
-    ${done ? '<span class="pill ok">✓ Acerto concluído</span>' : '<button class="btn" data-act="nav" data-v="ganhos">Ver e confirmar</button>'}</div></div>`;
+  return `<div class="card soft section"><div class="row between wrap"><div><h3>${ic('handshake')} Repasse para Nossa Casa</h3><div class="small muted" style="margin-top:4px">Sua fatia: ${pct(sp.share[p] * 100)} · valor do mês: <b>${money(sp.owe[p])}</b></div></div>
+    ${done ? '<span class="pill ok">' + ic('check') + ' Acerto concluído</span>' : '<button class="btn" data-act="nav" data-v="ganhos">Ver e confirmar</button>'}</div></div>`;
 }
 function fixedRow(x) {
   const { f } = x, ym = UI.month, n = fixedNumber(f, ym);
@@ -378,6 +378,6 @@ function fixedRow(x) {
     ${logoHTML({ store: f.store, desc: f.name, category: f.category }, 'sm')}
     <div class="grow" data-act="fixed-edit" data-id="${f.id}" style="cursor:pointer"><b>${esc(f.name)}</b><div class="small muted">vence dia ${f.dueDay}${n ? ` · Parcela ${n}/${f.financing.total}` : ''}</div></div>
     <div style="text-align:right"><b class="num">${money(x.s === 'pago' ? x.tx.amount : f.amount)}</b><div>${pill}</div></div>
-    ${x.s === 'pago' ? `<button class="icon-btn" title="Desfazer pagamento" data-act="fixed-unpay" data-id="${f.id}">↺</button>` : `<button class="btn sm" data-act="fixed-pay" data-id="${f.id}">Pagar</button>`}</div>`;
+    ${x.s === 'pago' ? `<button class="icon-btn" title="Desfazer pagamento" data-act="fixed-unpay" data-id="${f.id}">${ic('undo-2')}</button>` : `<button class="btn sm" data-act="fixed-pay" data-id="${f.id}">Pagar</button>`}</div>`;
 }
 function inviteLink() { return `${location.origin}${location.pathname}#casa=${Sync.cfg().household}`; }

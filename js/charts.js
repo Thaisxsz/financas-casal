@@ -19,7 +19,7 @@ function donutChart(items, { size = 220, thickness = 30, center = '', empty = fa
 
 function legendHTML(items) {
   const total = sum(items, i => i.value) || 1;
-  return `<div class="legend">${items.map(i => `<div class="legend-item"><span class="sw" style="background:${i.color}"></span><span class="grow ellipsis">${i.icon || ''} ${esc(i.name)}</span><span class="muted small num">${pct(i.value / total * 100)}</span><b class="num">${money(i.value)}</b></div>`).join('')}</div>`;
+  return `<div class="legend">${items.map(i => `<div class="legend-item"><span class="sw" style="background:${i.color}"></span><span class="grow ellipsis">${esc(i.name)}</span><span class="muted small num">${pct(i.value / total * 100)}</span><b class="num">${money(i.value)}</b></div>`).join('')}</div>`;
 }
 
 function budgetBars(rows) {
@@ -28,7 +28,7 @@ function budgetBars(rows) {
   return `<div class="stack">${rows.map(r => {
     const over = r.budget > 0 && r.actual > r.budget;
     return `<div>
-      <div class="row between small"><span>${r.icon} <b>${esc(r.name)}</b></span><span class="num ${over ? 'neg' : 'muted'}">${money(r.actual)} <span class="muted">/ ${r.budget ? money(r.budget) : 'sem orçamento'}</span></span></div>
+      <div class="row between small"><span class="row" style="gap:6px">${ic(r.icon, 16)} <b>${esc(r.name)}</b></span><span class="num ${over ? 'neg' : 'muted'}">${money(r.actual)} <span class="muted">/ ${r.budget ? money(r.budget) : 'sem orçamento'}</span></span></div>
       <div style="position:relative;height:22px;margin-top:6px">
         <div style="position:absolute;inset:0 auto 0 0;width:${r.budget / max * 100}%;background:${r.color}26;border-radius:8px"></div>
         <div title="Realizado ${money(r.actual)}" style="position:absolute;top:5px;bottom:5px;left:0;width:${r.actual / max * 100}%;background:${r.color};border-radius:6px"></div>
@@ -63,7 +63,7 @@ function contributionChart(ym) {
   return `<div class="stack">${rows.map(r => `
     <div>
       <div class="row between"><span class="row"><span class="avatar ${r.p}">${PROFILES[r.p].short}</span><b>${r.name}</b><span class="muted small">${pct(r.share * 100)} da renda</span></span>
-      ${r.feito >= r.cota && r.cota > 0 ? '<span class="pill ok">✓ cota em dia</span>' : `<span class="pill pend">faltam ${money(Math.max(r.cota - r.feito, 0))}</span>`}</div>
+      ${r.feito >= r.cota && r.cota > 0 ? '<span class="pill ok">' + ic('check') + ' cota em dia</span>' : `<span class="pill pend">faltam ${money(Math.max(r.cota - r.feito, 0))}</span>`}</div>
       <div class="small muted" style="margin:8px 0 4px">Cota proporcional · ${money(r.cota)}</div>
       <div class="bar" style="height:12px"><i style="width:${r.cota / max * 100}%;background:${r.color}55"></i></div>
       <div class="small muted" style="margin:8px 0 4px">Transferiu/pagou · ${money(r.feito)}</div>

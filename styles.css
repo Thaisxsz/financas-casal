@@ -86,7 +86,7 @@ h3 { font-size: 1.02rem; }
 .stat .label { color: var(--ink-2); font-size: .86rem; font-weight: 550; display: flex; align-items: center; gap: 8px; }
 .stat .val { font-size: 1.55rem; font-weight: 700; margin-top: 8px; letter-spacing: -.01em; }
 .stat .sub { margin-top: 6px; color: var(--ink-2); font-size: .82rem; }
-.dot-ic { width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; font-size: .95rem; }
+.dot-ic { background: #F2F4F7; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; font-size: .95rem; }
 
 .shortcuts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
 .shortcut { background: #F2F4F7; border: 1px solid #EAECF0; border-radius: 18px; padding: 16px; text-align: left; display: flex; flex-direction: column; gap: 10px; transition: transform .15s; }
@@ -274,9 +274,9 @@ table.simple td { padding: 10px 6px; border-bottom: 1px solid var(--line); }
   .hero .big { font-size: 2rem; }
   .bottom-nav { display: grid; grid-template-columns: 1fr 1fr 74px 1fr 1fr; position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.96); backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); z-index: 45; }
   .bottom-nav button { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: .7rem; font-weight: 600; color: var(--ink-3); padding: 4px 0; }
-  .bottom-nav button .ic { font-size: 1.25rem; filter: grayscale(1); opacity: .6; }
-  .bottom-nav button.active { color: var(--c-700); }
-  .bottom-nav button.active .ic { filter: none; opacity: 1; }
+  .bottom-nav button .ic { display: grid; place-items: center; }
+  .bottom-nav button .ic svg { width: 23px; height: 23px; }
+  .bottom-nav button.active { color: var(--ink); }
   .fab { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom)); width: 58px; height: 58px; z-index: 46; }
   .fab-menu { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom)); align-items: center; }
   .overlay { align-items: flex-end; padding: 0; }
@@ -312,3 +312,22 @@ table.simple td { padding: 10px 6px; border-bottom: 1px solid var(--line); }
   .pr-notes { border: 1px solid #ccc; border-radius: 6px; min-height: 90px; padding: 8px; white-space: pre-wrap; }
   .pr-foot { margin-top: 18px; font-size: 8pt; color: #888; text-align: center; }
 }
+
+/* ---------- ícones de linha ---------- */
+.ico { display: inline-block; vertical-align: -4px; flex: none; }
+.nav-item .ic { display: grid; place-items: center; color: var(--ink-2); }
+.nav-item.active .ic { color: var(--c-700); }
+.shortcut .ic { color: var(--ink); }
+.shortcut .ic svg { width: 26px; height: 26px; stroke-width: 1.4; }
+.cat-ic, .sq-ic, .dot-ic { color: var(--ink); }
+.e-ic { color: var(--ink-3); display: flex; justify-content: center; }
+.e-ic svg { width: 34px; height: 34px; stroke-width: 1.3; }
+.lock-ic { color: var(--c-700); }
+.lock-ic svg { width: 32px; height: 32px; stroke-width: 1.5; }
+.brand-dot svg { width: 17px; height: 17px; }
+.mic svg { width: 24px; height: 24px; }
+.fab-menu button svg { width: 19px; height: 19px; }
+.avatar svg { width: 15px; height: 15px; stroke-width: 2; }
+.keypad svg { width: 24px; height: 24px; }
+.hero .label .ico { vertical-align: -4px; }
+.lock-badge svg { width: 13px; height: 13px; vertical-align: -1px; }

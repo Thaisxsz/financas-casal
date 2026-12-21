@@ -8,7 +8,7 @@ function openModal(html, { sm = false } = {}) {
   return root.querySelector('.modal');
 }
 function closeModal() { stopVoice(); $('#modal-root').innerHTML = ''; }
-const modalHead = t => `<div class="modal-head"><h3>${t}</h3><button class="icon-btn" data-act="close" aria-label="Fechar">✕</button></div>`;
+const modalHead = t => `<div class="modal-head"><h3>${t}</h3><button class="icon-btn" data-act="close" aria-label="Fechar">${ic('x')}</button></div>`;
 function confirmModal(msg, okLabel, onOk, danger = true) {
   const m = openModal(`${modalHead('Confirmar')}<div class="modal-body"><p>${msg}</p></div><div class="modal-foot"><button class="btn line" data-act="close">Cancelar</button><button class="btn ${danger ? 'danger' : ''}" id="cf-ok">${okLabel}</button></div>`, { sm: true });
   m.querySelector('#cf-ok').addEventListener('click', async () => { closeModal(); await onOk(); render(); });
@@ -40,20 +40,20 @@ function drawTxForm() {
   if (kind !== 'transferencia' && !cats.some(c => c.id === f.category)) f.category = null;
   const title = editing ? 'Editar lançamento' : 'Novo lançamento';
   const html = `${modalHead(title)}<div class="modal-body stack">
-    ${editing ? '' : `<div class="voice-box"><button class="mic ${f.listening ? 'on' : ''}" data-act="voice" aria-label="Falar">🎙️</button>
+    ${editing ? '' : `<div class="voice-box"><button class="mic ${f.listening ? 'on' : ''}" data-act="voice" aria-label="Falar">${ic('mic')}</button>
       <div class="grow"><input class="input" id="voice-text" placeholder="Fale ou digite: “Gastei 180 na Shopee no cartão conjunto em 3 vezes”" style="background:#fff"></div>
       <button class="btn sm" data-act="voice-apply">Preencher</button></div>`}
-    ${f.fromVoice ? '<div class="confirm-banner">✨ Preenchi os campos a partir do que você disse. Confira e toque em <b>Salvar</b>.</div>' : ''}
+    ${f.fromVoice ? '<div class="confirm-banner">' + ic('sparkles') + ' Preenchi os campos a partir do que você disse. Confira e toque em <b>Salvar</b>.</div>' : ''}
     ${editing && f.inst ? `<div class="confirm-banner">Esta é a parcela ${f.inst.k}/${f.inst.n}. As mudanças valem só para ela.</div>` : ''}
     ${moneyField('f-amount', f.amount, { big: true })}
     ${editing ? '' : `<div class="seg">${[['despesa', 'Despesa'], ['receita', 'Receita'], ...(UI.profile !== 'casa' ? [['transferencia', 'Transferência']] : [])].map(([k, l]) => `<button class="${kind === k ? 'active' : ''}" data-act="f-type" data-k="${k}">${l}</button>`).join('')}</div>`}
     ${kind === 'transferencia' ? `<div class="card soft small">De <b>${PROFILES[UI.profile].name}</b> para <b>Nossa Casa</b>. Fica registrado como saída aqui (Contribuição Casa) e entrada na Casa, sem duplicar o patrimônio.</div>` : `
-    ${profs.length > 1 ? `<div><div class="small muted" style="font-weight:600;margin-bottom:6px">Perfil</div><div class="chips">${profs.map(p => `<button class="chip ${f.profile === p ? 'active' : ''}" data-act="f-prof" data-p="${p}"><span class="avatar ${p}" style="width:20px;height:20px;font-size:.6rem">${p === 'casa' ? '🏡' : PROFILES[p].short}</span>${PROFILES[p].name}</button>`).join('')}</div></div>` : ''}
+    ${profs.length > 1 ? `<div><div class="small muted" style="font-weight:600;margin-bottom:6px">Perfil</div><div class="chips">${profs.map(p => `<button class="chip ${f.profile === p ? 'active' : ''}" data-act="f-prof" data-p="${p}"><span class="avatar ${p}" style="width:20px;height:20px;font-size:.6rem">${p === 'casa' ? '' + ic('house-heart') + '' : PROFILES[p].short}</span>${PROFILES[p].name}</button>`).join('')}</div></div>` : ''}
     <div><div class="small muted" style="font-weight:600;margin-bottom:6px">Categoria</div><div class="cat-grid">${cats.map(c => `<button class="cat-opt ${f.category === c.id ? 'active' : ''}" data-act="f-cat" data-c="${c.id}">${catIc(c)}${esc(c.name)}</button>`).join('')}</div></div>
     ${f.category === 'alimentacao' ? `<div class="chips">${FOOD_SUBS.map(s => `<button class="chip ${f.sub === s ? 'active' : ''}" data-act="f-sub" data-s="${s}">${s}</button>`).join('')}</div>` : ''}`}
     ${kind === 'despesa' ? `<div><div class="small muted" style="font-weight:600;margin-bottom:6px">Loja / estabelecimento</div><div class="chips">${allStores().filter(s => s.main || s.custom || s.id === f.store).map(s => `<button class="chip ${f.store === s.id ? 'active' : ''}" data-act="f-store" data-s="${s.id}">${logoHTML({ store: s.id }, 'sm').replace('class="logo sm"', 'class="logo sm" style="width:22px;height:22px;border-radius:7px"')}${esc(s.name)}</button>`).join('')}${f.store === 'outra' ? '<button class="chip active" data-act="f-store" data-s="outra">Outra loja</button>' : ''}<button class="chip" data-act="f-newstore" style="border-style:dashed">＋ Criar nova loja</button></div>
       ${f.store === 'outra' ? `<input class="input" id="f-store-other" style="margin-top:8px" placeholder="Nome da loja" value="${esc(f.storeOther)}">` : ''}</div>` : ''}
-    ${kind === 'despesa' || kind === 'transferencia' ? `<label class="field"><span>Cartão / forma de pagamento</span><select class="input" id="f-pay">${paymentOptions().filter(o => kind !== 'transferencia' || !o.owner).map(o => `<option value="${o.id}" ${f.payment === o.id ? 'selected' : ''}>${o.owner ? '💳 ' : ''}${esc(o.name)}</option>`).join('')}</select></label>` : ''}
+    ${kind === 'despesa' || kind === 'transferencia' ? `<label class="field"><span>Cartão / forma de pagamento</span><select class="input" id="f-pay">${paymentOptions().filter(o => kind !== 'transferencia' || !o.owner).map(o => `<option value="${o.id}" ${f.payment === o.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>` : ''}
     <div class="fields"><label class="field"><span>Descrição</span><input class="input" id="f-desc" value="${esc(f.desc)}" placeholder="Opcional"></label>
       <label class="field"><span>Data${f.parcelado ? ' da compra' : ''}</span><input class="input" type="date" id="f-date" value="${f.date}"></label></div>
     ${kind === 'receita' && f.profile !== 'casa' ? `<label class="row between card soft" style="padding:14px"><span><b>Entra na conta proporcional?</b><div class="small muted">Desligue para deixar este ganho 100% no seu pessoal.</div></span><span class="switch"><input type="checkbox" id="f-prop" ${f.proportional ? 'checked' : ''}><i></i></span></label>` : ''}
@@ -259,7 +259,7 @@ function openFixed(id, group, name) {
     <div class="fields">
       <label class="field full"><span>Nome</span><input class="input" id="x-name" value="${esc(f.name)}" placeholder="Ex.: Energia elétrica"></label>
       <label class="field"><span>Grupo</span><select class="input" id="x-group">${Object.entries(FIXED_GROUPS).map(([k, g]) => `<option value="${k}" ${f.group === k ? 'selected' : ''}>${g.name}</option>`).join('')}</select></label>
-      <label class="field"><span>Categoria</span><select class="input" id="x-cat">${EXP_CATS.casa.map(c => `<option value="${c.id}" ${f.category === c.id ? 'selected' : ''}>${c.icon} ${c.name}</option>`).join('')}</select></label>
+      <label class="field"><span>Categoria</span><select class="input" id="x-cat">${EXP_CATS.casa.map(c => `<option value="${c.id}" ${f.category === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}</select></label>
       <label class="field"><span>Valor mensal (estimado)</span>${moneyField('x-amount', f.amount)}</label>
       <label class="field"><span>Dia do vencimento</span><input class="input" type="number" min="1" max="31" id="x-due" value="${f.dueDay}"></label>
       <label class="field full"><span>Logo (opcional)</span><select class="input" id="x-store"><option value="">Nenhuma</option>${STORES.map(s => `<option value="${s.id}" ${f.store === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}</select></label>
@@ -294,7 +294,7 @@ function openFixedPay(id) {
     const payment = val(m, '#y-pay'), date = val(m, '#y-date'), card = cardById(payment);
     put('casa', 'tx', { type: 'despesa', amount, date, payment, category: f.category, desc: f.name, store: f.store, fixedId: f.id, fixedMonth: ym, invoice: card ? invoiceMonthFor(card, date) : null, inst: n ? { k: n, n: f.financing.total } : null });
     if (m.querySelector('#y-upd').checked && amount !== f.amount) put('casa', 'fixed', { ...f, amount });
-    closeModal(); toast(`${f.name}: pago ✓`); render();
+    closeModal(); toast(`${f.name}: pago`); render();
   });
 }
 
@@ -319,14 +319,14 @@ function openCard(id) {
 }
 
 /* =================== caixinhas =================== */
-const BOX_ICONS = ['🐷', '🛟', '✈️', '🛋️', '🏦', '🎓', '🎁', '🚗', '💍', '👶', '🌴', '💰'];
+const BOX_ICONS = ['piggy-bank', 'life-buoy', 'plane', 'sofa', 'landmark', 'graduation-cap', 'gift', 'car', 'gem', 'baby', 'tree-palm', 'coins'];
 function openBox(id, name) {
-  const p = UI.profile, b = id ? getItem(p, 'boxes', id) : { name: name || '', goal: 0, icon: name?.includes('Viagem') ? '✈️' : name?.includes('Reforma') ? '🛋️' : name?.includes('Amortiza') ? '🏦' : name?.includes('Emerg') ? '🛟' : '🐷' };
-  let icon = b.icon;
+  const p = UI.profile, b = id ? getItem(p, 'boxes', id) : { name: name || '', goal: 0, icon: name?.includes('Viagem') ? 'plane' : name?.includes('Reforma') ? 'sofa' : name?.includes('Amortiza') ? 'landmark' : name?.includes('Emerg') ? 'life-buoy' : 'piggy-bank' };
+  let icon = EMOJI_IC[b.icon] || b.icon;
   const m = openModal(`${modalHead(id ? 'Editar caixinha' : 'Nova caixinha')}<div class="modal-body stack">
     <label class="field"><span>Nome</span><input class="input" id="b-name" value="${esc(b.name)}" placeholder="Ex.: Viagem"></label>
     <label class="field"><span>Meta</span>${moneyField('b-goal', b.goal, { placeholder: 'Opcional' })}</label>
-    <div class="chips" id="b-icons">${BOX_ICONS.map(i => `<button class="chip ${i === icon ? 'active' : ''}" data-i="${i}" type="button">${i}</button>`).join('')}</div></div>
+    <div class="chips" id="b-icons">${BOX_ICONS.map(i => `<button class="chip ${i === icon ? 'active' : ''}" data-i="${i}" type="button">${ic(i, 18)}</button>`).join('')}</div></div>
     <div class="modal-foot">${id ? '<button class="btn danger" id="b-del" style="margin-right:auto">Excluir</button>' : ''}<button class="btn line" data-act="close">Cancelar</button><button class="btn" id="b-save">Salvar</button></div>`, { sm: true });
   m.querySelector('#b-icons').addEventListener('click', e => { const c = e.target.closest('[data-i]'); if (!c) return; icon = c.dataset.i; $$('#b-icons .chip').forEach(x => x.classList.toggle('active', x === c)); });
   m.querySelector('#b-del')?.addEventListener('click', () => {
@@ -382,7 +382,7 @@ function settleNow() {
     const date = ym === curMonth() ? todayISO() : `${ym}-${pad(Math.min(daysIn(ym), Number(todayISO().slice(8))))}`;
     createTransfer(p, left, date, val(m, '#s-pay'), `Repasse ${monthLabel(ym)}`);
     kvSet('casa', `settle:${p}:${ym}`, { date, amount: sp.owe[p] });
-    closeModal(); toast('Acerto concluído ✓'); render();
+    closeModal(); toast('Acerto concluído'); render();
   });
 }
 function pinInputs(title, onOk, { two = true, extra = '' } = {}) {

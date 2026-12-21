@@ -27,7 +27,7 @@ function incomeSourcesHTML(p, ym) {
         : `<div class="list" style="margin-top:6px">${items.map(t => `<div class="row small" style="padding:7px 0;border-bottom:1px solid var(--line);cursor:pointer" data-act="edit-tx" data-id="${t.id}"><span class="grow ellipsis">${esc(t.desc || 'Trabalho')} <span class="muted">· ${dateBR(t.date)}</span></span><b class="num pos">${money(t.amount)}</b></div>`).join('') || '<div class="small muted" style="padding:6px 0">Nenhum trabalho lançado neste mês.</div>'}</div>
            <button class="btn sm ghost" style="margin-top:10px" data-act="src-add" data-src="${src.id}">+ Lançar ${src.id === 'freela' ? 'freela' : 'valor'}</button>`;
       return `<div class="src-card">
-        <div class="row between"><div><b>${esc(src.name)}</b>${src.note ? `<div class="small muted">${esc(src.note)}</div>` : ''}</div><button class="icon-btn" data-act="src-edit" data-src="${src.id}" aria-label="Editar">✎</button></div>
+        <div class="row between"><div><b>${esc(src.name)}</b>${src.note ? `<div class="small muted">${esc(src.note)}</div>` : ''}</div><button class="icon-btn" data-act="src-edit" data-src="${src.id}" aria-label="Editar">${ic('pencil')}</button></div>
         ${body}
         <div class="row between small" style="margin-top:12px"><label class="row" style="gap:8px"><span class="switch"><input type="checkbox" data-act="src-prop" data-src="${src.id}" ${prop ? 'checked' : ''}><i></i></span>Entra na divisão</label><span>Total <b class="num">${money(total)}</b></span></div>
       </div>`;
@@ -78,17 +78,17 @@ VIEWS.casamento = () => {
   const total = sum(items, w => w.total), paid = sum(items, w => Math.min(w.paid || 0, w.total || 0)), left = round2(total - paid);
   const next = items.find(w => weddingStatus(w).k !== 'pago' && w.deadline);
   return `<div class="grid g3">
-    <div class="card hero"><div class="label">💍 Total do casamento</div><div class="big num">${money(total)}</div><div class="small" style="opacity:.92;margin-top:10px">${items.length} item(ns) · fora do saldo e das despesas do mês</div></div>
-    <div class="card stat"><div class="label"><span class="dot-ic" style="background:#e5f4ec">✓</span>Já pago</div><div class="val num pos">${money(paid)}</div><div class="sub">${total ? pct(paid / total * 100) + ' do total' : '—'}</div></div>
-    <div class="card stat"><div class="label"><span class="dot-ic" style="background:#fdf2de">⏳</span>Falta pagar</div><div class="val num" style="color:#a87412">${money(left)}</div><div class="sub">${next ? `Próximo: ${esc(next.what)} até ${dateBR(next.deadline)}` : 'Nada pendente'}</div></div>
+    <div class="card hero"><div class="label">${ic('gem')} Total do casamento</div><div class="big num">${money(total)}</div><div class="small" style="opacity:.92;margin-top:10px">${items.length} item(ns) · fora do saldo e das despesas do mês</div></div>
+    <div class="card stat"><div class="label"><span class="dot-ic">${ic('check')}</span>Já pago</div><div class="val num pos">${money(paid)}</div><div class="sub">${total ? pct(paid / total * 100) + ' do total' : '—'}</div></div>
+    <div class="card stat"><div class="label"><span class="dot-ic">${ic('hourglass')}</span>Falta pagar</div><div class="val num" style="color:#a87412">${money(left)}</div><div class="sub">${next ? `Próximo: ${esc(next.what)} até ${dateBR(next.deadline)}` : 'Nada pendente'}</div></div>
   </div>
-  <div class="card section"><div class="card-title"><h3>Itens do casamento</h3><div class="row wrap"><button class="btn sm line" data-act="wed-import">⬆️ Importar planilha</button><button class="btn sm" data-act="wed-edit">+ Adicionar item</button></div></div>
+  <div class="card section"><div class="card-title"><h3>Itens do casamento</h3><div class="row wrap"><button class="btn sm line" data-act="wed-import">${ic('upload')} Importar planilha</button><button class="btn sm" data-act="wed-edit">+ Adicionar item</button></div></div>
     ${items.length ? `<div class="wed-row head"><span>O que é</span><span>Fornecedor</span><span>Valor total</span><span>Entrada/pago</span><span>Falta pagar</span><span>Data limite</span><span>Status</span></div>
     ${items.map(w => { const st = weddingStatus(w); return `<div class="wed-row" data-act="wed-edit" data-id="${w.id}">
       <b class="ellipsis">${esc(w.what)}</b><span class="w-sup ellipsis">${esc(w.supplier || '—')}</span><span class="w-tot num">${money(w.total)}</span><span class="w-paid num">${money(w.paid)}</span>
       <b class="num" style="color:${st.left > 0 ? '#a87412' : 'var(--ok)'}">${money(st.left)}</b><span class="w-date">${w.deadline ? dateBR(w.deadline) : '—'}</span>
       <span class="row" style="gap:6px;justify-content:flex-end"><span class="pill ${st.cls}">${st.label}</span>${st.k !== 'pago' ? `<button class="btn sm" data-act="wed-pay" data-id="${w.id}">Pagar</button>` : ''}</span></div>`; }).join('')}`
-    : `<div class="empty"><div class="e-ic">💍</div>Adicione os itens do casamento um a um ou importe a planilha de vocês.<br><span class="small">Os valores daqui não entram no saldo nem nas despesas do mês da tela inicial.</span></div>`}
+    : `<div class="empty"><div class="e-ic">${ic('gem')}</div>Adicione os itens do casamento um a um ou importe a planilha de vocês.<br><span class="small">Os valores daqui não entram no saldo nem nas despesas do mês da tela inicial.</span></div>`}
   </div>`;
 };
 function openWedding(id) {
@@ -174,7 +174,7 @@ function openWeddingImport() {
   let parsed = [];
   const m = openModal(`${modalHead('Importar planilha do casamento')}<div class="modal-body stack">
     <p class="small muted">No Excel ou no Google Planilhas, selecione as linhas (com o cabeçalho), copie e cole abaixo. Também dá para escolher um arquivo .csv. As colunas são reconhecidas pelo nome: <b>O que é, Fornecedor, Valor total, Entrada/Pago, Falta pagar, Data limite</b>.</p>
-    <label class="btn sm line" style="align-self:flex-start">📄 Escolher arquivo CSV<input type="file" id="wi-file" accept=".csv,.tsv,.txt,text/csv" hidden></label>
+    <label class="btn sm line" style="align-self:flex-start">${ic('file-text')} Escolher arquivo CSV<input type="file" id="wi-file" accept=".csv,.tsv,.txt,text/csv" hidden></label>
     <textarea class="input" id="wi-text" rows="7" placeholder="O que é;Fornecedor;Valor total;Entrada;Data limite&#10;Buffet;Sabor & Arte;25.000,00;5.000,00;10/05/2027"></textarea>
     <div id="wi-prev" class="small"></div></div>
     <div class="modal-foot"><button class="btn line" data-act="close">Cancelar</button><button class="btn" id="wi-ok" disabled>Importar</button></div>`);
@@ -218,10 +218,10 @@ function openNewStore(onDone, existing) {
   const st = existing || { name: '', logo: '', color: '#5B8DEF' };
   let logo = st.logo || '';
   const COLORS = ['#5B8DEF', '#E8505B', '#3DB46D', '#F28C38', '#9B6CD6', '#2BB0B8', '#E86FA8', '#2F3033'];
-  const { m, close } = openSub(`<div class="modal-head"><h3>${existing ? 'Editar loja' : 'Criar nova loja'}</h3><button class="icon-btn" id="ns-x">✕</button></div><div class="modal-body stack">
+  const { m, close } = openSub(`<div class="modal-head"><h3>${existing ? 'Editar loja' : 'Criar nova loja'}</h3><button class="icon-btn" id="ns-x">${ic('x')}</button></div><div class="modal-body stack">
     <label class="field"><span>Nome da loja</span><input class="input" id="ns-name" value="${esc(st.name)}" placeholder="Ex.: Leroy Merlin"></label>
     <div class="row"><span class="logo" id="ns-prev" style="width:56px;height:56px;border-radius:16px"></span>
-      <label class="btn sm line">📷 Enviar logo<input type="file" id="ns-file" accept="image/*" hidden></label>
+      <label class="btn sm line">${ic('camera')} Enviar logo<input type="file" id="ns-file" accept="image/*" hidden></label>
       <button class="btn sm line" id="ns-clear" type="button">Sem imagem</button></div>
     <div><div class="small muted" style="margin-bottom:6px">Cor (quando não tiver imagem)</div><div class="chips" id="ns-colors">${COLORS.map(c => `<button type="button" class="chip" data-c="${c}" style="width:30px;height:30px;padding:0;background:${c};${c === st.color ? 'outline:3px solid var(--c-300)' : ''}"></button>`).join('')}</div></div></div>
     <div class="modal-foot">${existing ? '<button class="btn danger" id="ns-del" style="margin-right:auto">Excluir</button>' : ''}<button class="btn line" id="ns-cancel">Cancelar</button><button class="btn" id="ns-ok">Salvar loja</button></div>`);

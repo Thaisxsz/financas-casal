@@ -7,10 +7,10 @@ function reportView(p) {
   if (!RPT.scope) RPT.scope = p;
   RPT.from = RPT.from || UI.month; RPT.to = RPT.to || UI.month; RPT.year = RPT.year || UI.month.slice(0, 4);
   const scopes = [
-    ['casa', '🏡 Apenas Nossa Casa (conjunto)', ''],
-    ['thais', p === 'thais' ? '🌸 Apenas meu pessoal (Thaís)' : '🌸 Apenas pessoal da Thaís', 'exige PIN'],
-    ['romulo', p === 'romulo' ? '💙 Apenas meu pessoal (Rômulo)' : '💙 Apenas pessoal do Rômulo', 'exige PIN'],
-    ['all', '📚 Relatório completo (consolidado)', 'exige os dois PINs'],
+    ['casa', 'Apenas Nossa Casa (conjunto)', ''],
+    ['thais', p === 'thais' ? 'Apenas meu pessoal (Thaís)' : 'Apenas pessoal da Thaís', 'exige PIN'],
+    ['romulo', p === 'romulo' ? 'Apenas meu pessoal (Rômulo)' : 'Apenas pessoal do Rômulo', 'exige PIN'],
+    ['all', 'Relatório completo (consolidado)', 'exige os dois PINs'],
   ];
   return `<div class="grid g2">
     <div class="card stack"><h3>O que incluir</h3>
@@ -24,7 +24,7 @@ function reportView(p) {
     <div class="card stack"><h3>Notas / planejamento para o próximo mês</h3>
       <textarea class="input" id="r-notes" rows="6" placeholder="Opcional. Aparece no rodapé do relatório.">${esc(RPT.notes)}</textarea>
       <p class="small muted">O relatório sai em folha A4, fundo branco e pouca tinta. Em “Baixar PDF”, escolha <b>Salvar como PDF</b> na janela de impressão.</p>
-      <div class="row wrap"><button class="btn" data-act="r-go" data-k="pdf">⬇️ Baixar PDF</button><button class="btn ghost" data-act="r-go" data-k="share">📤 Compartilhar</button><button class="btn line" data-act="r-go" data-k="print">🖨️ Imprimir</button></div>
+      <div class="row wrap"><button class="btn" data-act="r-go" data-k="pdf">${ic('download')} Baixar PDF</button><button class="btn ghost" data-act="r-go" data-k="share">${ic('share-2')} Compartilhar</button><button class="btn line" data-act="r-go" data-k="print">${ic('printer')} Imprimir</button></div>
     </div></div>`;
 }
 function readReportForm() {
@@ -82,7 +82,7 @@ function buildReport(scope, docs, from, to, notes) {
   const band = { casa: '#a9d8bf', thais: '#f2b8c9', romulo: '#a9cbef', all: 'linear-gradient(90deg,#f2b8c9,#a9cbef,#a9d8bf)' }[scope];
   const period = from === to ? monthLabel(from) : (from.endsWith('-01') && to.endsWith('-12') && from.slice(0, 4) === to.slice(0, 4) ? `Ano de ${from.slice(0, 4)}` : `${monthLabel(from)} a ${monthLabel(to)}`);
   const months = []; for (let m = from; m <= to; m = addMonths(m, 1)) months.push(m);
-  const split = (scope === 'casa' || scope === 'all') ? `<h2>Acerto proporcional</h2><table><thead><tr><th>Mês</th><th class="r">Total casa</th><th class="r">Thaís (%)</th><th class="r">Cota Thaís</th><th class="r">Pago Thaís</th><th class="r">Rômulo (%)</th><th class="r">Cota Rômulo</th><th class="r">Pago Rômulo</th></tr></thead><tbody>${months.map(m => { const sp = splitFor(m); const ct = contributed('thais', m).total, cr = contributed('romulo', m).total; return `<tr><td>${monthShort(m)}</td><td class="r">${money(sp.house)}</td><td class="r">${pct(sp.share.thais * 100)}</td><td class="r">${money(sp.owe.thais)}</td><td class="r">${money(ct)}${kvGet('casa', `settle:thais:${m}`, null) ? ' ✓' : ''}</td><td class="r">${pct(sp.share.romulo * 100)}</td><td class="r">${money(sp.owe.romulo)}</td><td class="r">${money(cr)}${kvGet('casa', `settle:romulo:${m}`, null) ? ' ✓' : ''}</td></tr>`; }).join('')}</tbody></table>` : '';
+  const split = (scope === 'casa' || scope === 'all') ? `<h2>Acerto proporcional</h2><table><thead><tr><th>Mês</th><th class="r">Total casa</th><th class="r">Thaís (%)</th><th class="r">Cota Thaís</th><th class="r">Pago Thaís</th><th class="r">Rômulo (%)</th><th class="r">Cota Rômulo</th><th class="r">Pago Rômulo</th></tr></thead><tbody>${months.map(m => { const sp = splitFor(m); const ct = contributed('thais', m).total, cr = contributed('romulo', m).total; return `<tr><td>${monthShort(m)}</td><td class="r">${money(sp.house)}</td><td class="r">${pct(sp.share.thais * 100)}</td><td class="r">${money(sp.owe.thais)}</td><td class="r">${money(ct)}${kvGet('casa', `settle:thais:${m}`, null) ? ' ' + ic('check') + '' : ''}</td><td class="r">${pct(sp.share.romulo * 100)}</td><td class="r">${money(sp.owe.romulo)}</td><td class="r">${money(cr)}${kvGet('casa', `settle:romulo:${m}`, null) ? ' ' + ic('check') + '' : ''}</td></tr>`; }).join('')}</tbody></table>` : '';
   return `<div class="pr">
     <div class="pr-band" style="background:${band}"></div>
     <div class="pr-head"><div><h1>${name}</h1><div>${period}</div></div><div style="text-align:right;font-size:9pt;color:#666">Nossas Finanças<br>Emitido em ${dateBR(todayISO())}</div></div>

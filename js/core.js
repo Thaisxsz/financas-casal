@@ -14,45 +14,45 @@ const LOCK_AFTER_MS = 3 * 60 * 1000;
 
 const EXP_CATS = {
   casa: [
-    { id: 'moradia', name: 'Moradia/Financiamento', icon: '🏠', color: '#5B8DEF' },
-    { id: 'contas', name: 'Contas Fixas', icon: '💡', color: '#F4B740' },
-    { id: 'streaming', name: 'Streamings', icon: '📺', color: '#E8505B' },
-    { id: 'alimentacao', name: 'Alimentação', icon: '🛒', color: '#3DB46D' },
-    { id: 'manutencao', name: 'Manutenção e Lar', icon: '🛠️', color: '#A27B5C' },
-    { id: 'lazer2', name: 'Lazer a Dois', icon: '💑', color: '#9B6CD6' },
-    { id: 'pets', name: 'Pets', icon: '🐾', color: '#FF8FA3' },
-    { id: 'reserva', name: 'Reserva/Caixinhas', icon: '🐷', color: '#2BB0B8' },
-    { id: 'outros', name: 'Outros', icon: '📦', color: '#9AA0A6' },
+    { id: 'moradia', name: 'Moradia/Financiamento', icon: 'house', color: '#5B8DEF' },
+    { id: 'contas', name: 'Contas Fixas', icon: 'lightbulb', color: '#F4B740' },
+    { id: 'streaming', name: 'Streamings', icon: 'tv', color: '#E8505B' },
+    { id: 'alimentacao', name: 'Alimentação', icon: 'shopping-cart', color: '#3DB46D' },
+    { id: 'manutencao', name: 'Manutenção e Lar', icon: 'wrench', color: '#A27B5C' },
+    { id: 'lazer2', name: 'Lazer a Dois', icon: 'heart', color: '#9B6CD6' },
+    { id: 'pets', name: 'Pets', icon: 'paw-print', color: '#FF8FA3' },
+    { id: 'reserva', name: 'Reserva/Caixinhas', icon: 'piggy-bank', color: '#2BB0B8' },
+    { id: 'outros', name: 'Outros', icon: 'package', color: '#9AA0A6' },
   ],
   pessoal: [
-    { id: 'transporte', name: 'Gasolina/Transporte', icon: '⛽', color: '#F28C38' },
-    { id: 'alimentacao_p', name: 'Alimentação', icon: '🍽️', color: '#3DB46D' },
-    { id: 'lazer', name: 'Lazer', icon: '🎉', color: '#9B6CD6' },
-    { id: 'roupas', name: 'Roupas/Cuidados', icon: '💅', color: '#E86FA8' },
-    { id: 'cursos', name: 'Cursos/Trabalho', icon: '📚', color: '#5B8DEF' },
-    { id: 'assinaturas', name: 'Assinaturas', icon: '🎧', color: '#E8505B' },
-    { id: 'presentes', name: 'Presentes', icon: '🎁', color: '#F4B740' },
-    { id: 'hobbies', name: 'Hobbies', icon: '🎮', color: '#2BB0B8' },
-    { id: 'reserva_p', name: 'Caixinhas pessoais', icon: '🐷', color: '#1E9E8F' },
-    { id: 'outros', name: 'Outros', icon: '📦', color: '#9AA0A6' },
-    { id: 'contrib', name: 'Contribuição Casa', icon: '🏡', color: '#7FB89A', internal: true, hidden: true },
+    { id: 'transporte', name: 'Gasolina/Transporte', icon: 'fuel', color: '#F28C38' },
+    { id: 'alimentacao_p', name: 'Alimentação', icon: 'utensils', color: '#3DB46D' },
+    { id: 'lazer', name: 'Lazer', icon: 'party-popper', color: '#9B6CD6' },
+    { id: 'roupas', name: 'Roupas/Cuidados', icon: 'shirt', color: '#E86FA8' },
+    { id: 'cursos', name: 'Cursos/Trabalho', icon: 'book-open', color: '#5B8DEF' },
+    { id: 'assinaturas', name: 'Assinaturas', icon: 'headphones', color: '#E8505B' },
+    { id: 'presentes', name: 'Presentes', icon: 'gift', color: '#F4B740' },
+    { id: 'hobbies', name: 'Hobbies', icon: 'gamepad-2', color: '#2BB0B8' },
+    { id: 'reserva_p', name: 'Caixinhas pessoais', icon: 'piggy-bank', color: '#1E9E8F' },
+    { id: 'outros', name: 'Outros', icon: 'package', color: '#9AA0A6' },
+    { id: 'contrib', name: 'Contribuição Casa', icon: 'house-heart', color: '#7FB89A', internal: true, hidden: true },
   ],
 };
 const INC_CATS = [
-  { id: 'salario', name: 'Salário', icon: '💼', color: '#3DB46D' },
-  { id: 'freela', name: 'Freela', icon: '💻', color: '#5B8DEF' },
-  { id: 'comissao', name: 'Comissão', icon: '📈', color: '#9B6CD6' },
-  { id: 'horaextra', name: 'Horas extras', icon: '⏱️', color: '#2BB0B8' },
-  { id: 'extra', name: 'Extra', icon: '✨', color: '#F4B740' },
-  { id: 'outros_r', name: 'Outras entradas', icon: '💰', color: '#9AA0A6' },
-  { id: 'repasse', name: 'Repasse recebido', icon: '🤝', color: '#7FB89A', internal: true, hidden: true },
+  { id: 'salario', name: 'Salário', icon: 'briefcase', color: '#3DB46D' },
+  { id: 'freela', name: 'Freela', icon: 'laptop', color: '#5B8DEF' },
+  { id: 'comissao', name: 'Comissão', icon: 'trending-up', color: '#9B6CD6' },
+  { id: 'horaextra', name: 'Horas extras', icon: 'timer', color: '#2BB0B8' },
+  { id: 'extra', name: 'Extra', icon: 'sparkles', color: '#F4B740' },
+  { id: 'outros_r', name: 'Outras entradas', icon: 'coins', color: '#9AA0A6' },
+  { id: 'repasse', name: 'Repasse recebido', icon: 'handshake', color: '#7FB89A', internal: true, hidden: true },
 ];
 const FOOD_SUBS = ['Supermercado', 'Feira', 'Açougue', 'Padaria', 'Delivery'];
 const FIXED_GROUPS = {
-  consumo: { name: 'Contas de consumo', icon: '💡', cat: 'contas', suggestions: ['Água', 'Energia elétrica', 'Gás', 'Internet'] },
-  assinatura: { name: 'Assinaturas e streamings', icon: '📺', cat: 'streaming', suggestions: ['Netflix', 'Prime Video', 'Spotify', 'TV'] },
-  financiamento: { name: 'Financiamento da casa', icon: '🏦', cat: 'moradia', suggestions: ['Financiamento'] },
-  outros: { name: 'Outros fixos', icon: '🧾', cat: 'moradia', suggestions: ['Condomínio', 'IPTU', 'Seguro residencial', 'Diarista'] },
+  consumo: { name: 'Contas de consumo', icon: 'lightbulb', cat: 'contas', suggestions: ['Água', 'Energia elétrica', 'Gás', 'Internet'] },
+  assinatura: { name: 'Assinaturas e streamings', icon: 'tv', cat: 'streaming', suggestions: ['Netflix', 'Prime Video', 'Spotify', 'TV'] },
+  financiamento: { name: 'Financiamento da casa', icon: 'landmark', cat: 'moradia', suggestions: ['Financiamento'] },
+  outros: { name: 'Outros fixos', icon: 'receipt', cat: 'moradia', suggestions: ['Condomínio', 'IPTU', 'Seguro residencial', 'Diarista'] },
 };
 const STORES = [
   { id: 'caixa', name: 'Habitação Caixa', domain: 'caixa.gov.br', color: '#005CA9', main: true, words: ['habitacao caixa', 'caixa economica', 'caixa'] },
@@ -63,13 +63,13 @@ const STORES = [
   { id: 'magalu', name: 'Magazine Luiza', domain: 'magazineluiza.com.br', color: '#0086FF', main: true, words: ['magazine luiza', 'magalu'] },
   { id: 'ifood', name: 'iFood', domain: 'ifood.com.br', color: '#EA1D2C', main: true, words: ['ifood', 'i food', 'ifud'] },
   { id: 'spotify', name: 'Spotify', domain: 'spotify.com', color: '#1DB954', main: true, words: ['spotify'] },
-  { id: 'supermercado', name: 'Supermercado', emoji: '🛒', color: '#3DB46D', main: true, words: ['supermercado', 'mercado'] },
+  { id: 'supermercado', name: 'Supermercado', icon: 'shopping-cart', color: '#3DB46D', main: true, words: ['supermercado', 'mercado'] },
   { id: 'netflix', name: 'Netflix', domain: 'netflix.com', color: '#E50914', words: ['netflix'] },
   { id: 'primevideo', name: 'Prime Video', domain: 'primevideo.com', color: '#00A8E1', words: ['prime video', 'amazon prime'] },
   { id: 'uber', name: 'Uber', domain: 'uber.com', color: '#000000', words: ['uber'] },
   { id: 'app99', name: '99', domain: '99app.com', color: '#FFD100', words: ['noventa e nove', ' 99 '] },
-  { id: 'posto', name: 'Posto de gasolina', emoji: '⛽', color: '#F28C38', words: ['posto', 'gasolina', 'combustível', 'combustivel'] },
-  { id: 'farmacia', name: 'Farmácia', emoji: '💊', color: '#5B8DEF', words: ['farmácia', 'farmacia', 'drogaria'] },
+  { id: 'posto', name: 'Posto de gasolina', icon: 'fuel', color: '#F28C38', words: ['posto', 'gasolina', 'combustível', 'combustivel'] },
+  { id: 'farmacia', name: 'Farmácia', icon: 'pill', color: '#5B8DEF', words: ['farmácia', 'farmacia', 'drogaria'] },
 ];
 
 /* ---------------- utilidades ---------------- */
@@ -121,7 +121,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 const catKind = p => (p === 'casa' ? 'casa' : 'pessoal');
 const expCats = p => EXP_CATS[catKind(p)];
 function findCat(id) {
-  return [...EXP_CATS.casa, ...EXP_CATS.pessoal, ...INC_CATS].find(c => c.id === id) || { id, name: 'Outros', icon: '📦', color: '#9AA0A6' };
+  return [...EXP_CATS.casa, ...EXP_CATS.pessoal, ...INC_CATS].find(c => c.id === id) || { id, name: 'Outros', icon: 'package', color: '#9AA0A6' };
 }
 const customStores = () => (typeof DB !== 'undefined' ? all('casa', 'stores') : []);
 const allStores = () => [...STORES, ...customStores()];
@@ -138,10 +138,10 @@ function logoHTML(tx, cls = '') {
   if (st && st.domain) {
     return `<span class="logo ${cls}" title="${esc(st.name)}" data-fb="${esc(st.name[0])}" data-fbc="${st.color}"><img alt="" loading="lazy" referrerpolicy="no-referrer" src="https://www.google.com/s2/favicons?domain=${st.domain}&sz=64"></span>`;
   }
-  if (st && st.emoji) return `<span class="logo ${cls}" style="background:${st.color}1f;border-color:transparent">${st.emoji}</span>`;
+  if (st && st.icon) return `<span class="logo ${cls}" style="background:${st.color}1f;border-color:transparent;color:var(--ink)">${ic(st.icon, 18)}</span>`;
   if (tx.store) return `<span class="logo ${cls}" style="background:${hashColor(tx.store)}">${esc(tx.store.trim()[0] || '?').toUpperCase()}</span>`;
   const c = findCat(tx.category);
-  return `<span class="logo ${cls}" style="background:${c.color}22;border-color:transparent">${c.icon}</span>`;
+  return `<span class="logo ${cls}" style="background:${c.color}22;border-color:transparent;color:var(--ink)">${ic(c.icon, 18)}</span>`;
 }
 // Se a logo não carregar, mostra a inicial colorida.
 document.addEventListener('error', e => {
