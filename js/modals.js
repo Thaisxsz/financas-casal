@@ -21,10 +21,12 @@ const defaultPayment = p => (p === 'casa' ? 'card_casa' : `card_${p}`);
 
 function openTxForm(opts = {}) {
   const p = UI.profile;
-  F = { editId: null, editP: null, type: opts.type || 'despesa', profile: p, amount: '', payment: defaultPayment(p), category: null, store: '', storeOther: '', desc: '', date: todayISO(), parcelado: false, n: 2, sub: 'Supermercado', proportional: true, fromVoice: false, listening: false };
+  F = { editId: null, editP: null, type: opts.type || 'despesa', profile: p, amount: '', payment: defaultPayment(p), category: null, store: '', storeOther: '', desc: '', date: todayISO(), parcelado: false, n: 2, sub: 'Supermercado', proportional: opts.proportional !== false, fromVoice: false, listening: false, source: opts.source || null };
+  if (opts.category) F.category = opts.category;
+  if (opts.desc) F.desc = opts.desc;
   if (opts.edit) {
     const t = opts.edit;
-    Object.assign(F, { editId: t.id, editP: opts.p, type: t.link ? 'transferencia' : t.type, profile: opts.p, amount: String(t.amount).replace('.', ','), payment: t.payment || '', category: t.category, desc: t.desc || '', date: t.date, sub: t.sub || 'Supermercado', proportional: t.proportional !== false, inst: t.inst, link: t.link });
+    Object.assign(F, { editId: t.id, editP: opts.p, type: t.link ? 'transferencia' : t.type, profile: opts.p, amount: String(t.amount).replace('.', ','), payment: t.payment || '', category: t.category, desc: t.desc || '', date: t.date, sub: t.sub || 'Supermercado', proportional: t.proportional !== false, inst: t.inst, link: t.link, source: t.source || null });
     if (t.store && !findStore(t.store)) { F.store = 'outra'; F.storeOther = t.store; } else F.store = t.store || '';
   }
   drawTxForm();
@@ -43,13 +45,13 @@ function drawTxForm() {
       <button class="btn sm" data-act="voice-apply">Preencher</button></div>`}
     ${f.fromVoice ? '<div class="confirm-banner">✨ Preenchi os campos a partir do que você disse. Confira e toque em <b>Salvar</b>.</div>' : ''}
     ${editing && f.inst ? `<div class="confirm-banner">Esta é a parcela ${f.inst.k}/${f.inst.n}. As mudanças valem só para ela.</div>` : ''}
-    <input class="amount-input num" id="f-amount" inputmode="decimal" placeholder="R$ 0,00" value="${esc(f.amount)}" autocomplete="off">
+    ${moneyField('f-amount', f.amount, { big: true })}
     ${editing ? '' : `<div class="seg">${[['despesa', 'Despesa'], ['receita', 'Receita'], ...(UI.profile !== 'casa' ? [['transferencia', 'Transferência']] : [])].map(([k, l]) => `<button class="${kind === k ? 'active' : ''}" data-act="f-type" data-k="${k}">${l}</button>`).join('')}</div>`}
     ${kind === 'transferencia' ? `<div class="card soft small">De <b>${PROFILES[UI.profile].name}</b> para <b>Nossa Casa</b>. Fica registrado como saída aqui (Contribuição Casa) e entrada na Casa, sem duplicar o patrimônio.</div>` : `
     ${profs.length > 1 ? `<div><div class="small muted" style="font-weight:600;margin-bottom:6px">Perfil</div><div class="chips">${profs.map(p => `<button class="chip ${f.profile === p ? 'active' : ''}" data-act="f-prof" data-p="${p}"><span class="avatar ${p}" style="width:20px;height:20px;font-size:.6rem">${p === 'casa' ? '🏡' : PROFILES[p].short}</span>${PROFILES[p].name}</button>`).join('')}</div></div>` : ''}
     <div><div class="small muted" style="font-weight:600;margin-bottom:6px">Categoria</div><div class="cat-grid">${cats.map(c => `<button class="cat-opt ${f.category === c.id ? 'active' : ''}" data-act="f-cat" data-c="${c.id}">${catIc(c)}${esc(c.name)}</button>`).join('')}</div></div>
     ${f.category === 'alimentacao' ? `<div class="chips">${FOOD_SUBS.map(s => `<button class="chip ${f.sub === s ? 'active' : ''}" data-act="f-sub" data-s="${s}">${s}</button>`).join('')}</div>` : ''}`}
-    ${kind === 'despesa' ? `<div><div class="small muted" style="font-weight:600;margin-bottom:6px">Loja / estabelecimento</div><div class="chips">${STORES.filter(s => s.main || s.id === f.store).map(s => `<button class="chip ${f.store === s.id ? 'active' : ''}" data-act="f-store" data-s="${s.id}">${logoHTML({ store: s.id }, 'sm').replace('class="logo sm"', 'class="logo sm" style="width:22px;height:22px;border-radius:7px"')}${s.name}</button>`).join('')}<button class="chip ${f.store === 'outra' ? 'active' : ''}" data-act="f-store" data-s="outra">＋ Outra loja</button></div>
+    ${kind === 'despesa' ? `<div><div class="small muted" style="font-weight:600;margin-bottom:6px">Loja / estabelecimento</div><div class="chips">${allStores().filter(s => s.main || s.custom || s.id === f.store).map(s => `<button class="chip ${f.store === s.id ? 'active' : ''}" data-act="f-store" data-s="${s.id}">${logoHTML({ store: s.id }, 'sm').replace('class="logo sm"', 'class="logo sm" style="width:22px;height:22px;border-radius:7px"')}${esc(s.name)}</button>`).join('')}${f.store === 'outra' ? '<button class="chip active" data-act="f-store" data-s="outra">Outra loja</button>' : ''}<button class="chip" data-act="f-newstore" style="border-style:dashed">＋ Criar nova loja</button></div>
       ${f.store === 'outra' ? `<input class="input" id="f-store-other" style="margin-top:8px" placeholder="Nome da loja" value="${esc(f.storeOther)}">` : ''}</div>` : ''}
     ${kind === 'despesa' || kind === 'transferencia' ? `<label class="field"><span>Cartão / forma de pagamento</span><select class="input" id="f-pay">${paymentOptions().filter(o => kind !== 'transferencia' || !o.owner).map(o => `<option value="${o.id}" ${f.payment === o.id ? 'selected' : ''}>${o.owner ? '💳 ' : ''}${esc(o.name)}</option>`).join('')}</select></label>` : ''}
     <div class="fields"><label class="field"><span>Descrição</span><input class="input" id="f-desc" value="${esc(f.desc)}" placeholder="Opcional"></label>
@@ -92,7 +94,7 @@ function saveTx() {
       const other = p === 'casa' ? t.from : 'casa';
       if (isOpen(other)) { const o = all(other, 'tx').find(x => x.link === t.link); if (o) put(other, 'tx', { ...o, amount, date: f.date }); }
     } else {
-      Object.assign(t, { category: f.category, store, sub: f.category === 'alimentacao' ? f.sub : undefined, proportional: f.type === 'receita' ? f.proportional : undefined });
+      Object.assign(t, { category: f.category, store: f.type === 'despesa' ? store : t.store, sub: f.category === 'alimentacao' ? f.sub : undefined, proportional: f.type === 'receita' ? f.proportional : undefined });
       if (f.type === 'despesa') {
         const changedPay = t.payment !== f.payment; t.payment = f.payment;
         const card = cardById(f.payment);
@@ -107,7 +109,7 @@ function saveTx() {
     createTransfer(UI.profile, amount, f.date, f.payment || 'pix', f.desc.trim());
     closeModal(); toast('Transferência registrada nos dois perfis'); render(); return;
   }
-  const base = { type: f.type, amount, date: f.date, category: f.category, desc: f.desc.trim(), store: f.type === 'despesa' ? store : '', payment: f.type === 'despesa' ? f.payment : '', sub: f.category === 'alimentacao' ? f.sub : undefined, proportional: f.type === 'receita' && f.profile !== 'casa' ? f.proportional : undefined, by: UI.profile };
+  const base = { type: f.type, amount, date: f.date, category: f.category, desc: f.desc.trim(), store: f.type === 'despesa' ? store : '', payment: f.type === 'despesa' ? f.payment : '', sub: f.category === 'alimentacao' ? f.sub : undefined, proportional: f.type === 'receita' && f.profile !== 'casa' ? f.proportional : undefined, source: f.type === 'receita' && f.profile !== 'casa' && f.source ? f.source : undefined, by: UI.profile };
   const n = f.type === 'despesa' && f.parcelado ? Math.max(2, Math.min(48, Number(f.n) || 2)) : 1;
   createTx(f.profile, base, n);
   closeModal(); toast(n > 1 ? `${n} parcelas lançadas` : 'Lançamento salvo'); render();
@@ -216,7 +218,7 @@ function parseVoice(text, profile) {
     r.amount = String(round2(v).toFixed(2)).replace('.', ',');
   }
   // loja
-  const st = STORES.find(x => x.words.some(w => s.includes(norm(w))) && x.id !== 'supermercado') || (/\bsupermercado|mercado\b/.test(s) && !/mercado livre/.test(s) ? findStore('supermercado') : null);
+  const st = allStores().find(x => (x.words || []).some(w => s.includes(norm(w))) && x.id !== 'supermercado') || (/\bsupermercado|mercado\b/.test(s) && !/mercado livre/.test(s) ? findStore('supermercado') : null);
   r.store = st ? st.id : '';
   // pagamento
   if (/cartao (do |da )?(casa|conjunto|nosso)|cartao conjunto|conjunto/.test(s)) r.payment = 'card_casa';
@@ -250,7 +252,7 @@ function parseVoice(text, profile) {
 
 /* =================== gastos fixos =================== */
 function openFixed(id, group, name) {
-  const f = id ? getItem('casa', 'fixed', id) : { group: group || 'consumo', name: name || '', amount: 0, dueDay: 10, category: FIXED_GROUPS[group || 'consumo'].cat, store: findStore(name)?.id || '' };
+  const f = id ? getItem('casa', 'fixed', id) : { group: group || 'consumo', name: name || '', amount: 0, dueDay: 10, category: FIXED_GROUPS[group || 'consumo'].cat, store: findStore(name)?.id || (group === 'financiamento' ? 'caixa' : '') };
   const fin = f.group === 'financiamento';
   const curN = f.financing ? monthsBetween(f.financing.first, UI.month) + 1 : 1;
   const m = openModal(`${modalHead(id ? 'Editar conta fixa' : 'Nova conta fixa')}<div class="modal-body stack">
@@ -258,7 +260,7 @@ function openFixed(id, group, name) {
       <label class="field full"><span>Nome</span><input class="input" id="x-name" value="${esc(f.name)}" placeholder="Ex.: Energia elétrica"></label>
       <label class="field"><span>Grupo</span><select class="input" id="x-group">${Object.entries(FIXED_GROUPS).map(([k, g]) => `<option value="${k}" ${f.group === k ? 'selected' : ''}>${g.name}</option>`).join('')}</select></label>
       <label class="field"><span>Categoria</span><select class="input" id="x-cat">${EXP_CATS.casa.map(c => `<option value="${c.id}" ${f.category === c.id ? 'selected' : ''}>${c.icon} ${c.name}</option>`).join('')}</select></label>
-      <label class="field"><span>Valor mensal (estimado)</span><input class="input" id="x-amount" inputmode="decimal" value="${f.amount ? String(f.amount).replace('.', ',') : ''}" placeholder="0,00"></label>
+      <label class="field"><span>Valor mensal (estimado)</span>${moneyField('x-amount', f.amount)}</label>
       <label class="field"><span>Dia do vencimento</span><input class="input" type="number" min="1" max="31" id="x-due" value="${f.dueDay}"></label>
       <label class="field full"><span>Logo (opcional)</span><select class="input" id="x-store"><option value="">Nenhuma</option>${STORES.map(s => `<option value="${s.id}" ${f.store === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}</select></label>
     </div>
@@ -282,7 +284,7 @@ function openFixedPay(id) {
   const due = `${ym}-${pad(Math.min(f.dueDay, daysIn(ym)))}`;
   const m = openModal(`${modalHead(`Pagar ${esc(f.name)}`)}<div class="modal-body stack">
     ${n ? `<div class="confirm-banner">Parcela ${n}/${f.financing.total} do financiamento</div>` : ''}
-    <input class="amount-input num" id="y-amount" inputmode="decimal" value="${String(f.amount || '').replace('.', ',')}" placeholder="R$ 0,00">
+    ${moneyField('y-amount', f.amount, { big: true })}
     <div class="fields"><label class="field"><span>Forma de pagamento</span><select class="input" id="y-pay">${paymentOptions().map(o => `<option value="${o.id}" ${o.id === 'pix' ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>
     <label class="field"><span>Data do pagamento</span><input class="input" type="date" id="y-date" value="${todayISO() < due && ym === curMonth() ? todayISO() : (ym === curMonth() ? todayISO() : due)}"></label></div>
     <label class="row small muted"><input type="checkbox" id="y-upd" checked> Usar este valor como estimativa dos próximos meses</label></div>
@@ -304,7 +306,7 @@ function openCard(id) {
     <label class="field"><span>De quem é</span><select class="input" id="c-owner">${['thais', 'romulo', 'casa'].map(o => `<option value="${o}" ${c.owner === o ? 'selected' : ''}>${o === 'casa' ? 'Conjunto (Nossa Casa)' : PROFILES[o].name}</option>`).join('')}</select></label>
     <label class="field"><span>Banco</span><input class="input" id="c-bank" value="${esc(c.bank)}" placeholder="Ex.: Nubank"></label>
     <label class="field"><span>Últimos 4 dígitos</span><input class="input" id="c-last4" maxlength="4" inputmode="numeric" value="${esc(c.last4)}"></label>
-    <label class="field"><span>Limite</span><input class="input" id="c-limit" inputmode="decimal" value="${c.limit ? String(c.limit).replace('.', ',') : ''}" placeholder="Opcional"></label>
+    <label class="field"><span>Limite</span>${moneyField('c-limit', c.limit, { placeholder: 'Opcional' })}</label>
     <label class="field"><span>Dia do fechamento</span><input class="input" type="number" min="1" max="31" id="c-close" value="${c.closingDay}"></label>
     <label class="field"><span>Dia do vencimento</span><input class="input" type="number" min="1" max="31" id="c-due" value="${c.dueDay}"></label>
   </div><p class="small muted">Compras feitas no dia do fechamento ou depois entram na fatura seguinte.</p></div>
@@ -323,7 +325,7 @@ function openBox(id, name) {
   let icon = b.icon;
   const m = openModal(`${modalHead(id ? 'Editar caixinha' : 'Nova caixinha')}<div class="modal-body stack">
     <label class="field"><span>Nome</span><input class="input" id="b-name" value="${esc(b.name)}" placeholder="Ex.: Viagem"></label>
-    <label class="field"><span>Meta (R$)</span><input class="input" id="b-goal" inputmode="decimal" value="${b.goal ? String(b.goal).replace('.', ',') : ''}" placeholder="Opcional"></label>
+    <label class="field"><span>Meta</span>${moneyField('b-goal', b.goal, { placeholder: 'Opcional' })}</label>
     <div class="chips" id="b-icons">${BOX_ICONS.map(i => `<button class="chip ${i === icon ? 'active' : ''}" data-i="${i}" type="button">${i}</button>`).join('')}</div></div>
     <div class="modal-foot">${id ? '<button class="btn danger" id="b-del" style="margin-right:auto">Excluir</button>' : ''}<button class="btn line" data-act="close">Cancelar</button><button class="btn" id="b-save">Salvar</button></div>`, { sm: true });
   m.querySelector('#b-icons').addEventListener('click', e => { const c = e.target.closest('[data-i]'); if (!c) return; icon = c.dataset.i; $$('#b-icons .chip').forEach(x => x.classList.toggle('active', x === c)); });
@@ -340,7 +342,7 @@ function openBoxMove(id, kind) {
   const p = UI.profile, b = getItem(p, 'boxes', id);
   const label = { guardar: 'Guardar dinheiro', resgatar: 'Resgatar', rendimento: 'Registrar rendimento' }[kind];
   const m = openModal(`${modalHead(`${label} · ${esc(b.name)}`)}<div class="modal-body stack">
-    <input class="amount-input num" id="m-amount" inputmode="decimal" placeholder="R$ 0,00">
+    ${moneyField('m-amount', '', { big: true })}
     <label class="field"><span>Data</span><input class="input" type="date" id="m-date" value="${todayISO()}"></label>
     <p class="small muted">${kind === 'guardar' ? `Sai do saldo em conta (${money(profileBalance(p))}).` : kind === 'resgatar' ? `Disponível na caixinha: ${money(boxBalance(p, id))}.` : 'Rendimento soma na caixinha sem mexer no saldo em conta.'}</p></div>
     <div class="modal-foot"><button class="btn line" data-act="close">Cancelar</button><button class="btn" id="m-ok">${label}</button></div>`, { sm: true });
@@ -355,7 +357,7 @@ function openBoxMove(id, kind) {
 /* =================== ajustes =================== */
 function openBudgets() {
   const p = UI.profile, cats = expCats(p).filter(c => !c.hidden);
-  const m = openModal(`${modalHead('Orçamento mensal por categoria')}<div class="modal-body"><div class="stack">${cats.map(c => `<label class="row">${catIc(c)}<span class="grow">${c.name}</span><input class="input" style="max-width:150px;text-align:right" inputmode="decimal" data-b="${c.id}" value="${kvGet(p, 'budget:' + c.id, 0) ? String(kvGet(p, 'budget:' + c.id, 0)).replace('.', ',') : ''}" placeholder="0,00"></label>`).join('')}</div></div>
+  const m = openModal(`${modalHead('Orçamento mensal por categoria')}<div class="modal-body"><div class="stack">${cats.map(c => `<label class="row">${catIc(c)}<span class="grow">${c.name}</span><span style="max-width:170px">${moneyField('', kvGet(p, 'budget:' + c.id, 0), { attrs: `data-b="${c.id}"` })}</span></label>`).join('')}</div></div>
     <div class="modal-foot"><button class="btn line" data-act="close">Cancelar</button><button class="btn" id="bd-save">Salvar</button></div>`);
   m.querySelector('#bd-save').addEventListener('click', () => { $$('[data-b]', m).forEach(i => kvSet(p, 'budget:' + i.dataset.b, parseMoney(i.value))); closeModal(); toast('Orçamento salvo'); render(); });
 }
@@ -364,7 +366,7 @@ function openHouseTotal() {
   const autoV = (() => { const v = kvGet('casa', 'houseBudget', null); const d = all('casa', 'kv').find(x => x.id === 'houseBudget'); if (d) d.v = null; const a = houseTotal(UI.month); if (d) d.v = v; return a; })();
   const m = openModal(`${modalHead('Total da casa para a divisão')}<div class="modal-body stack">
     <p class="small muted">Automático: soma das contas fixas + orçamento das categorias variáveis da casa (alimentação, manutenção, lazer a dois, pets, reserva, outros) = <b>${money(autoV)}</b>.</p>
-    <label class="field"><span>Valor fixo por mês (deixe vazio para usar o automático)</span><input class="input" id="h-v" inputmode="decimal" value="${cur ? String(cur).replace('.', ',') : ''}" placeholder="${money(autoV)}"></label></div>
+    <label class="field"><span>Valor fixo por mês (deixe vazio para usar o automático)</span>${moneyField('h-v', cur || '', { placeholder: money(autoV).replace('R$', '').trim() })}</label></div>
     <div class="modal-foot"><button class="btn line" data-act="close">Cancelar</button><button class="btn" id="h-ok">Salvar</button></div>`, { sm: true });
   m.querySelector('#h-ok').addEventListener('click', () => { const v = val(m, '#h-v').trim(); kvSet('casa', 'houseBudget', v ? parseMoney(v) : null); closeModal(); render(); });
 }

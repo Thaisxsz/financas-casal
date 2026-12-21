@@ -42,6 +42,7 @@ const INC_CATS = [
   { id: 'salario', name: 'Salário', icon: '💼', color: '#3DB46D' },
   { id: 'freela', name: 'Freela', icon: '💻', color: '#5B8DEF' },
   { id: 'comissao', name: 'Comissão', icon: '📈', color: '#9B6CD6' },
+  { id: 'horaextra', name: 'Horas extras', icon: '⏱️', color: '#2BB0B8' },
   { id: 'extra', name: 'Extra', icon: '✨', color: '#F4B740' },
   { id: 'outros_r', name: 'Outras entradas', icon: '💰', color: '#9AA0A6' },
   { id: 'repasse', name: 'Repasse recebido', icon: '🤝', color: '#7FB89A', internal: true, hidden: true },
@@ -54,6 +55,7 @@ const FIXED_GROUPS = {
   outros: { name: 'Outros fixos', icon: '🧾', cat: 'moradia', suggestions: ['Condomínio', 'IPTU', 'Seguro residencial', 'Diarista'] },
 };
 const STORES = [
+  { id: 'caixa', name: 'Habitação Caixa', domain: 'caixa.gov.br', color: '#005CA9', main: true, words: ['habitacao caixa', 'caixa economica', 'caixa'] },
   { id: 'amazon', name: 'Amazon', domain: 'amazon.com.br', color: '#232F3E', main: true, words: ['amazon'] },
   { id: 'mercadolivre', name: 'Mercado Livre', domain: 'mercadolivre.com.br', color: '#FFE600', main: true, words: ['mercado livre', 'mercadolivre'] },
   { id: 'shopee', name: 'Shopee', domain: 'shopee.com.br', color: '#EE4D2D', main: true, words: ['shopee', 'shoppe', 'xopi'] },
@@ -79,6 +81,12 @@ const round2 = n => Math.round((n + Number.EPSILON) * 100) / 100;
 const sum = (arr, f = x => x) => arr.reduce((a, x) => a + (Number(f(x)) || 0), 0);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const money = n => (Number(n) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+function moneyField(id, value, { big = false, attrs = '', placeholder = '0,00' } = {}) {
+  const v = value === '' || value == null || value === 0 ? '' : (typeof value === 'number' ? value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(value));
+  return big
+    ? `<div class="amount-wrap"><span>R$</span><input class="amount-input num" id="${id}" inputmode="decimal" placeholder="0,00" value="${esc(v)}" autocomplete="off" ${attrs}></div>`
+    : `<div class="money-wrap"><span>R$</span><input class="input num" ${id ? `id="${id}"` : ''} inputmode="decimal" placeholder="${placeholder}" value="${esc(v)}" autocomplete="off" ${attrs}></div>`;
+}
 const pct = n => `${(Number(n) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`;
 function parseMoney(v) {
   if (typeof v === 'number') return v;
@@ -115,13 +123,18 @@ const expCats = p => EXP_CATS[catKind(p)];
 function findCat(id) {
   return [...EXP_CATS.casa, ...EXP_CATS.pessoal, ...INC_CATS].find(c => c.id === id) || { id, name: 'Outros', icon: '📦', color: '#9AA0A6' };
 }
+const customStores = () => (typeof DB !== 'undefined' ? all('casa', 'stores') : []);
+const allStores = () => [...STORES, ...customStores()];
 function findStore(idOrName) {
   if (!idOrName) return null;
-  return STORES.find(s => s.id === idOrName) || STORES.find(s => s.name.toLowerCase() === String(idOrName).toLowerCase()) || null;
+  const list = allStores(), low = String(idOrName).toLowerCase();
+  return list.find(s => s.id === idOrName) || list.find(s => s.name.toLowerCase() === low) || null;
 }
 function logoHTML(tx, cls = '') {
   const st = findStore(tx.store);
   const name = st ? st.name : (tx.store || tx.desc || findCat(tx.category).name);
+  if (st && st.logo) return `<span class="logo ${cls}" title="${esc(st.name)}"><img alt="" src="${esc(st.logo)}" style="width:100%;height:100%;object-fit:cover"></span>`;
+  if (st && st.custom) return `<span class="logo ${cls}" title="${esc(st.name)}" style="background:${esc(st.color || hashColor(st.name))}">${esc(st.name.trim()[0] || '?').toUpperCase()}</span>`;
   if (st && st.domain) {
     return `<span class="logo ${cls}" title="${esc(st.name)}" data-fb="${esc(st.name[0])}" data-fbc="${st.color}"><img alt="" loading="lazy" referrerpolicy="no-referrer" src="https://www.google.com/s2/favicons?domain=${st.domain}&sz=64"></span>`;
   }
@@ -163,7 +176,7 @@ async function sha(s) { return b64(await crypto.subtle.digest('SHA-256', te.enco
    A fusão entre aparelhos é item a item: vence o mais recente.
    - casa: aberto para os dois (cartões, gastos fixos, lançamentos da casa…)
    - thais / romulo: criptografados com o PIN de cada um.            */
-const COLLS = ['tx', 'cards', 'fixed', 'boxes', 'moves', 'kv'];
+const COLLS = ['tx', 'cards', 'fixed', 'boxes', 'moves', 'kv', 'stores', 'wedding'];
 const emptyDoc = () => Object.fromEntries(COLLS.map(c => [c, []]));
 function mergeDocs(a, b) {
   const out = emptyDoc();
@@ -399,7 +412,7 @@ function houseTotal(ym) {
   return round2(fixed + extra);
 }
 function splitFor(ym) {
-  const inc = { thais: Number(kvGet('casa', `income:thais:${ym}`, 0)), romulo: Number(kvGet('casa', `income:romulo:${ym}`, 0)) };
+  const inc = Object.fromEntries(PEOPLE.map(p => [p, isOpen(p) ? round2(personalIncome(p, ym, true)) : Number(kvGet('casa', `income:${p}:${ym}`, 0))]));
   const total = inc.thais + inc.romulo;
   const share = total > 0 ? { thais: inc.thais / total, romulo: inc.romulo / total } : { thais: .5, romulo: .5 };
   const house = houseTotal(ym);

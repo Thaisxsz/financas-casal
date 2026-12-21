@@ -1,7 +1,7 @@
 'use strict';
 /* Gráficos em SVG/HTML, sem dependências externas. */
 
-function donutChart(items, { size = 220, thickness = 30, center = '' } = {}) {
+function donutChart(items, { size = 220, thickness = 30, center = '', empty = false } = {}) {
   const total = sum(items, i => i.value);
   const r = (size - thickness) / 2, c = 2 * Math.PI * r, cx = size / 2;
   let off = 0;
@@ -11,6 +11,7 @@ function donutChart(items, { size = 220, thickness = 30, center = '' } = {}) {
     const s = `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${i.color}" stroke-width="${thickness}" stroke-dasharray="${Math.max(len - gap, 0.01)} ${c}" stroke-dashoffset="${-off}" transform="rotate(-90 ${cx} ${cx})" stroke-linecap="butt"><title>${esc(i.name)}: ${money(i.value)} (${pct(i.value / total * 100)})</title></circle>`;
     off += len; return s;
   }).join('') : `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="#eef0f3" stroke-width="${thickness}"/>`;
+  if (empty) return `<div class="chart-wrap"><svg viewBox="0 0 ${size} ${size}" role="img">${arcs}</svg></div>`;
   return `<div class="chart-wrap"><svg viewBox="0 0 ${size} ${size}" role="img">${arcs}
     <text x="${cx}" y="${cx - 4}" text-anchor="middle" font-size="12" fill="#6b6e76">${esc(center || 'Total')}</text>
     <text x="${cx}" y="${cx + 18}" text-anchor="middle" font-size="17" font-weight="700" fill="#2f3033">${money(total)}</text></svg></div>`;

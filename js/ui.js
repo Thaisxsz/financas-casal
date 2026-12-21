@@ -19,6 +19,7 @@ function navItems(p) {
     ['graficos', '📊', 'Gráficos'],
     ['transacoes', '🧾', 'Transações'],
     p === 'casa' && ['fixos', '📅', 'Gastos Fixos'],
+    p === 'casa' && ['casamento', '💍', 'Casamento'],
     ['cartoes', '💳', 'Cartões'],
     ['caixinhas', '🐷', 'Caixinhas'],
     p !== 'casa' && ['ganhos', '🤝', 'Ganhos e Repasse'],
@@ -57,7 +58,7 @@ function render() {
     </main>
   </div>
   <nav class="bottom-nav">
-    ${[['dashboard', '🏠', 'Início'], ['cartoes', '💳', 'Cartões'], null, ['graficos', '📊', 'Análises'], ['perfil', '👤', 'Perfil']].map(i => i ? `<button class="${UI.view === i[0] ? 'active' : ''}" data-act="nav" data-v="${i[0]}"><span class="ic">${i[1]}</span>${i[2]}</button>` : '<span></span>').join('')}
+    ${[['dashboard', '🏠', 'Início'], ['transacoes', '🧾', 'Transações'], null, ['graficos', '📊', 'Análises'], ['perfil', '👤', 'Perfil']].map(i => i ? `<button class="${UI.view === i[0] ? 'active' : ''}" data-act="nav" data-v="${i[0]}"><span class="ic">${i[1]}</span>${i[2]}</button>` : '<span></span>').join('')}
   </nav>
   <button class="fab" data-act="fab" aria-label="Novo lançamento">${UI.fab ? '×' : '+'}</button>
   ${UI.fab ? `<div class="fab-menu"><button data-act="new-voice">🎙️ Lançar por áudio</button><button data-act="new-tx">✍️ Novo gasto</button><button data-act="new-tx" data-type="receita">💰 Nova receita</button>${p !== 'casa' ? '<button data-act="new-tx" data-type="transferencia">🏡 Transferir para a Casa</button>' : ''}</div>` : ''}`;
@@ -145,7 +146,7 @@ function txRow(t) {
   return `<div class="tx" data-act="edit-tx" data-id="${t.id}" data-p="${t._p || UI.profile}">
     ${logoHTML(t)}
     <div class="grow"><div class="ellipsis" style="font-weight:600">${esc(title)}</div>
-      <div class="meta"><span style="color:${c.color}">${c.icon} ${esc(c.name)}</span>${t.payment ? `<span>· ${esc(paymentLabel(t.payment))}</span>` : ''}${t.inst ? `<span class="pill pend" style="padding:1px 7px">${t.inst.k}/${t.inst.n}</span>` : ''}${t.type === 'receita' && t.proportional === false && UI.profile !== 'casa' ? '<span>· fora da divisão</span>' : ''}${t.from ? `<span>· de ${PROFILES[t.from].name}</span>` : ''}</div></div>
+      <div class="meta"><span>${dateBR(t.date)}</span><span style="color:${c.color}">· ${c.icon} ${esc(c.name)}</span>${t.payment ? `<span>· ${esc(paymentLabel(t.payment))}</span>` : ''}${t.inst ? `<span class="pill pend" style="padding:1px 7px">${t.inst.k}/${t.inst.n}</span>` : ''}${t.type === 'receita' && t.proportional === false && UI.profile !== 'casa' ? '<span>· fora da divisão</span>' : ''}${t.from ? `<span>· de ${PROFILES[t.from].name}</span>` : ''}</div></div>
     <div class="amt num ${isInc ? 'pos' : ''}">${isInc ? '+' : '−'} ${money(t.amount)}</div></div>`;
 }
 function txList(txs, { group = true, empty = 'Nenhum lançamento neste mês.' } = {}) {
@@ -168,6 +169,7 @@ const VIEWS = {
     const sc = [
       ['cartoes', '💳', 'Cartões de Crédito'],
       p === 'casa' && ['fixos', '📅', 'Gastos Fixos', true],
+      p === 'casa' && ['casamento', '💍', 'Casamento'],
       ['graficos', '🧮', 'Despesas por Categoria'],
       ['caixinhas', '🐷', 'Caixinhas'],
       p !== 'casa' && ['ganhos', '🤝', 'Meus Ganhos e Repasse', true],
@@ -194,29 +196,37 @@ const VIEWS = {
   },
 
   transacoes(p) {
-    let txs = monthTx(p, UI.month);
+    let txs = UI.allTx ? all(p, 'tx') : monthTx(p, UI.month);
     if (UI.ftype !== 'all') txs = txs.filter(t => t.type === UI.ftype);
     if (UI.q) { const q = UI.q.toLowerCase(); txs = txs.filter(t => [t.desc, t.store, findStore(t.store)?.name, findCat(t.category).name, paymentLabel(t.payment)].join(' ').toLowerCase().includes(q)); }
     const t = monthTotals(txs);
     return `<div class="card">
       <div class="row wrap" style="margin-bottom:10px">
+        <button class="chip ${UI.allTx ? 'active' : ''}" data-act="all-tx">${UI.allTx ? '✓ Todos os meses' : 'Todos os meses'}</button>
         <input class="input grow" style="min-width:200px" placeholder="Buscar loja, categoria, cartão…" value="${esc(UI.q)}" data-input="q">
-        <div class="seg" style="min-width:280px">${[['all', 'Todos'], ['despesa', 'Despesas'], ['receita', 'Receitas']].map(([k, l]) => `<button class="${UI.ftype === k ? 'active' : ''}" data-act="ftype" data-k="${k}">${l}</button>`).join('')}</div>
+        <div class="seg" style="min-width:min(280px,100%)">${[['all', 'Todos'], ['despesa', 'Despesas'], ['receita', 'Receitas']].map(([k, l]) => `<button class="${UI.ftype === k ? 'active' : ''}" data-act="ftype" data-k="${k}">${l}</button>`).join('')}</div>
       </div>
-      <div class="row small muted" style="gap:18px;padding:4px 6px"><span>Entradas <b class="pos num">${money(t.inc)}</b></span><span>Saídas <b class="neg num">${money(t.exp)}</b></span><span>${txs.length} lançamento(s)</span></div>
+      <div class="row small muted" style="gap:18px;padding:4px 6px"><span>Entradas <b class="pos num">${money(t.inc)}</b></span><span>Saídas <b class="neg num">${money(t.exp)}</b></span><span>${txs.length} lançamento(s)${UI.allTx ? ' · todos os meses' : ''}</span></div>
       ${txList(txs)}</div>`;
   },
 
   graficos(p) {
     const ym = UI.month, txs = monthTx(p, ym);
     const cats = byCategory(txs).filter(c => !c.internal);
+    const exps = txs.filter(t => t.type === 'despesa' && !findCat(t.category).internal).sort((a, b) => b.date.localeCompare(a.date) || b.amount - a.amount);
     const months = Array.from({ length: 12 }, (_, i) => addMonths(ym, i - 11));
     const inc = months.map(m => monthTotals(monthTx(p, m).filter(t => !findCat(t.category).internal || p === 'casa')).inc);
     const exp = months.map(m => monthTotals(monthTx(p, m)).exp);
     const budgetRows = expCats(p).filter(c => !c.hidden).map(c => ({ ...c, budget: Number(kvGet(p, 'budget:' + c.id, 0)), actual: cats.find(x => x.id === c.id)?.value || 0 })).filter(r => r.budget > 0 || r.actual > 0);
     return `
-    <div class="card"><div class="card-title"><h3>Distribuição por categoria</h3><span class="muted small">${monthLabel(ym)}</span></div>
-      <div class="donut-layout">${donutChart(cats, { center: 'Despesas' })}${cats.length ? legendHTML(cats) : '<div class="empty">Sem despesas neste mês.</div>'}</div></div>
+    <div class="card"><div class="card-title"><h3>Gastos por Categoria</h3><span class="muted small">${monthLabel(ym)}</span></div>
+      <div class="donut-layout">${donutChart(cats, { thickness: 46, empty: true })}
+      ${cats.length ? `<div class="legend">${cats.map(c => `<div class="legend-item"><span class="legend-dot" style="background:${c.color}"></span><span class="grow ellipsis">${esc(c.name)}</span><b class="num">${money(c.value)}</b></div>`).join('')}</div>` : '<div class="empty">Sem despesas neste mês.</div>'}</div></div>
+    <div class="card section"><div class="card-title"><h3>Detalhamento de Gastos</h3><span class="muted small">${exps.length} gasto(s) · ${money(sum(exps, t => t.amount))}</span></div>
+      ${exps.length ? exps.map(t => { const c = findCat(t.category); const st = t.store && findStore(t.store); return `<div class="detail-row" data-act="edit-tx" data-id="${t.id}" data-p="${p}">
+        <span class="sq-ic" style="background:${c.color}1f">${st || t.store ? logoHTML(t) : c.icon}</span>
+        <div class="grow" style="min-width:0"><div class="nm ellipsis">${esc(t.desc || st?.name || t.store || c.name)}</div><div class="ct">${esc(c.name)}${t.inst ? ` · parcela ${t.inst.k}/${t.inst.n}` : ''}</div></div>
+        <div class="vl num">${money(t.amount)}</div></div>`; }).join('') : '<div class="empty"><div class="e-ic">🧾</div>Nenhum gasto neste mês.</div>'}</div>
     ${p === 'casa' ? `<div class="card section"><div class="card-title"><h3>Contribuição do mês</h3><span class="muted small">cota proporcional × transferido/pago</span></div>${contributionChart(ym)}</div>` : ''}
     <div class="card section"><div class="card-title"><h3>Orçado × Realizado</h3><button class="btn sm ghost" data-act="budgets">Editar orçamento</button></div>${budgetBars(budgetRows)}</div>
     <div class="card section"><div class="card-title"><h3>Evolução dos últimos 12 meses</h3></div>
@@ -286,7 +296,7 @@ const VIEWS = {
 
   ganhos(p) {
     const ym = UI.month, sp = splitFor(ym);
-    const mine = all(p, 'tx').filter(t => t.type === 'receita' && !findCat(t.category).internal && txMonth(t) === ym);
+    const mine = all(p, 'tx').filter(t => t.type === 'receita' && !findCat(t.category).internal && txMonth(t) === ym && !t.source);
     const prop = personalIncome(p, ym, true), allInc = personalIncome(p, ym, false);
     const done = kvGet('casa', `settle:${p}:${ym}`, null);
     const owe = sp.owe[p], sent = contributed(p, ym).transfers, left = round2(owe - sent);
@@ -311,9 +321,10 @@ const VIEWS = {
         <button class="btn sm ghost" style="margin-top:12px" data-act="house-total">Ajustar total da casa</button>
         ${sp.total === 0 ? '<p class="small muted">Enquanto ninguém lança renda no mês, a divisão fica 50/50.</p>' : ''}</div>
     </div>
-    <div class="card section"><div class="card-title"><h3>Meus ganhos de ${MONTHS[Number(ym.slice(5)) - 1]}</h3><button class="btn sm" data-act="new-tx" data-type="receita">+ Novo ganho</button></div>
+    ${incomeSourcesHTML(p, ym)}
+    <div class="card section"><div class="card-title"><h3>Outros ganhos de ${MONTHS[Number(ym.slice(5)) - 1]}</h3><button class="btn sm" data-act="new-tx" data-type="receita">+ Novo ganho</button></div>
       ${mine.length ? `<div class="list">${mine.map(t => `<div class="row" style="border-bottom:1px solid var(--line);padding:10px 4px">${catIc(findCat(t.category))}<div class="grow" data-act="edit-tx" data-id="${t.id}" style="cursor:pointer"><b>${esc(t.desc || findCat(t.category).name)}</b><div class="small muted">${dateBR(t.date)} · ${findCat(t.category).name}</div></div>
-        <label class="row small muted" style="gap:8px">Divisão<span class="switch"><input type="checkbox" data-act="toggle-prop" data-id="${t.id}" ${t.proportional !== false ? 'checked' : ''}><i></i></span></label><b class="num pos" style="min-width:110px;text-align:right">${money(t.amount)}</b></div>`).join('')}</div>` : '<div class="empty"><div class="e-ic">💼</div>Lance seu salário, freelas, comissões e extras do mês.</div>'}</div>`;
+        <label class="row small muted" style="gap:8px">Divisão<span class="switch"><input type="checkbox" data-act="toggle-prop" data-id="${t.id}" ${t.proportional !== false ? 'checked' : ''}><i></i></span></label><b class="num pos" style="min-width:110px;text-align:right">${money(t.amount)}</b></div>`).join('')}</div>` : '<div class="empty">Comissões, presentes em dinheiro e outros extras do mês aparecem aqui.</div>'}</div>`;
   },
 
   relatorio(p) { return reportView(p); },
@@ -336,6 +347,8 @@ const VIEWS = {
           <div class="stack" style="margin-top:10px"><label class="field"><span>URL do Supabase</span><input class="input" data-cfg="sb_url" value="${esc(c.url)}" placeholder="https://xxxx.supabase.co"></label>
           <label class="field"><span>Chave anon public</span><input class="input" data-cfg="sb_key" value="${esc(c.key)}"></label>
           <button class="btn sm line" data-act="cfg-save">Salvar</button></div></details></div>
+      <div class="card"><div class="card-title"><h3>Lojas cadastradas</h3><button class="btn sm ghost" data-act="store-new">+ Criar nova loja</button></div>
+        ${all('casa', 'stores').length ? `<div class="chips">${all('casa', 'stores').map(st => `<button class="chip" data-act="store-edit" data-id="${st.id}">${logoHTML({ store: st.id }, 'sm').replace('class="logo sm"', 'class="logo sm" style="width:22px;height:22px;border-radius:7px"')}${esc(st.name)}</button>`).join('')}</div>` : '<p class="small muted">Crie lojas com a logo de vocês para aparecerem nas transações.</p>'}</div>
       <div class="card"><h3>Backup</h3><p class="small muted">Baixe uma cópia de segurança. Os perfis pessoais continuam criptografados dentro dela.</p>
         <div class="row wrap"><button class="btn sm" data-act="backup">Baixar backup</button><label class="btn sm line">Restaurar backup<input type="file" accept="application/json" data-act="restore" hidden></label></div></div>
     </div>`;
