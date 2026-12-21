@@ -23,6 +23,7 @@ function navItems(p) {
     ['cartoes', '' + ic('credit-card') + '', 'Cartões'],
     ['caixinhas', '' + ic('piggy-bank') + '', 'Caixinhas'],
     p !== 'casa' && ['ganhos', '' + ic('handshake') + '', 'Ganhos e Repasse'],
+    p === 'thais' && ['freela', '' + ic('laptop') + '', 'Freelancer'],
     ['relatorio', '' + ic('printer') + '', 'Relatório PDF'],
     ['perfil', '' + ic('settings') + '', 'Perfil e ajustes'],
   ].filter(Boolean);
@@ -193,6 +194,7 @@ const VIEWS = {
       ['graficos', '' + ic('chart-column') + '', 'Despesas por Categoria'],
       ['caixinhas', '' + ic('piggy-bank') + '', 'Caixinhas'],
       p !== 'casa' && ['ganhos', '' + ic('handshake') + '', 'Meus Ganhos e Repasse', true],
+      p === 'thais' && ['freela', '' + ic('laptop') + '', 'Freelancer'],
       ['transacoes', '' + ic('receipt') + '', 'Extrato'],
     ].filter(Boolean);
     return `

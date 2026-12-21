@@ -419,7 +419,7 @@ const ACTIONS = {
   fab: () => { UI.fab = !UI.fab; render(); },
   'new-tx': d => { UI.fab = false; render(); openTxForm({ type: d.type }); },
   'new-voice': () => { UI.fab = false; render(); openTxForm({ voice: true }); },
-  'edit-tx': d => { const p = d.p || UI.profile; const t = getItem(p, 'tx', d.id); if (t) openTxForm({ edit: t, p }); },
+  'edit-tx': d => { const p = d.p || UI.profile; const t = getItem(p, 'tx', d.id); if (!t) return; if (t.source === 'freela' && typeof openFreela === 'function') openFreela(p, t.id); else openTxForm({ edit: t, p }); },
   pin: d => pinKey(d.k),
   'pin-forgot': () => {
     const p = UI.profile;
