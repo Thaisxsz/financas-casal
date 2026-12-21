@@ -272,13 +272,14 @@ table.simple td { padding: 10px 6px; border-bottom: 1px solid var(--line); }
   .donut-layout { grid-template-columns: 1fr; }
   .donut-layout .chart-wrap { max-width: 230px; margin: 0 auto; }
   .hero .big { font-size: 2rem; }
-  .bottom-nav { display: grid; grid-template-columns: 1fr 1fr 74px 1fr 1fr; position: fixed; left: 0; right: 0; bottom: 0; background: rgba(255,255,255,.96); backdrop-filter: blur(10px); border-top: 1px solid var(--line); padding: 8px 6px calc(8px + env(safe-area-inset-bottom)); z-index: 45; }
-  .bottom-nav button { display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: .7rem; font-weight: 600; color: var(--ink-3); padding: 4px 0; }
+  .bottom-nav { display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; background: #fff; border-top: 1px solid var(--line); box-shadow: 0 -6px 24px rgba(40,44,60,.05); padding: 0 6px env(safe-area-inset-bottom); z-index: 45; }
+  .bottom-nav button { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: .68rem; font-weight: 550; color: var(--ink-3); padding: 12px 0 10px; }
   .bottom-nav button .ic { display: grid; place-items: center; }
   .bottom-nav button .ic svg { width: 23px; height: 23px; }
-  .bottom-nav button.active { color: var(--ink); }
-  .fab { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom)); width: 58px; height: 58px; z-index: 46; }
-  .fab-menu { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(92px + env(safe-area-inset-bottom)); align-items: center; }
+  .bottom-nav button.active { color: var(--c-700); }
+  .bottom-nav button.active::before { content: ""; position: absolute; top: 0; left: 14%; right: 14%; height: 3px; border-radius: 0 0 4px 4px; background: var(--c-500); }
+  .fab { display: none; }
+  .fab-menu { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(80px + env(safe-area-inset-bottom)); align-items: stretch; width: min(320px, 90vw); }
   .overlay { align-items: flex-end; padding: 0; }
   .modal { border-radius: 26px 26px 0 0; max-height: 94vh; }
   .fields { grid-template-columns: 1fr; }
@@ -331,3 +332,4 @@ table.simple td { padding: 10px 6px; border-bottom: 1px solid var(--line); }
 .keypad svg { width: 24px; height: 24px; }
 .hero .label .ico { vertical-align: -4px; }
 .lock-badge svg { width: 13px; height: 13px; vertical-align: -1px; }
+.brand-logo { width: 32px; height: 32px; border-radius: 9px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }

@@ -43,7 +43,7 @@ function render() {
   $('#app').innerHTML = `
   <div class="shell">
     <aside class="sidebar">
-      <div class="brand"><span class="brand-dot">${ic('heart')}</span> Nossas Finanças</div>
+      <div class="brand"><img class="brand-logo" src="img/icon-64.png" alt=""> Nossas Finanças</div>
       ${items.map(([id, ic, label]) => `<button class="nav-item ${UI.view === id ? 'active' : ''}" data-act="nav" data-v="${id}"><span class="ic">${ic}</span>${label}</button>`).join('')}
       <div class="spacer"></div>
       <div class="small muted row" style="padding:0 12px"><span id="sync-dot" class="sync-dot"></span>${Sync.enabled() ? 'Sincronizado online' : 'Só neste aparelho'}</div>
@@ -60,7 +60,9 @@ function render() {
     </main>
   </div>
   <nav class="bottom-nav">
-    ${[['dashboard', '' + ic('house') + '', 'Início'], ['transacoes', '' + ic('receipt') + '', 'Transações'], null, ['graficos', '' + ic('chart-pie') + '', 'Análises'], ['perfil', '' + ic('user') + '', 'Perfil']].map(i => i ? `<button class="${UI.view === i[0] ? 'active' : ''}" data-act="nav" data-v="${i[0]}"><span class="ic">${i[1]}</span>${i[2]}</button>` : '<span></span>').join('')}
+    ${[['dashboard', 'house', 'Início'], ['transacoes', 'receipt', 'Transações'], ['__new', 'circle-plus', 'Novo'], ['graficos', 'chart-pie', 'Análises'], ['perfil', 'user', 'Perfil']].map(([v, icn, l]) => v === '__new'
+      ? `<button class="${UI.fab ? 'active' : ''}" data-act="fab"><span class="ic">${ic(icn)}</span>${l}</button>`
+      : `<button class="${UI.view === v && !UI.fab ? 'active' : ''}" data-act="nav" data-v="${v}"><span class="ic">${ic(icn)}</span>${l}</button>`).join('')}
   </nav>
   <button class="fab" data-act="fab" aria-label="Novo lançamento">${UI.fab ? '×' : '+'}</button>
   ${UI.fab ? `<div class="fab-menu"><button data-act="new-voice">${ic('mic')} Lançar por áudio</button><button data-act="new-tx">${ic('pen-line')} Novo gasto</button><button data-act="new-tx" data-type="receita">${ic('coins')} Nova receita</button>${p !== 'casa' ? '<button data-act="new-tx" data-type="transferencia">' + ic('house-heart') + ' Transferir para a Casa</button>' : ''}</div>` : ''}`;
@@ -80,7 +82,7 @@ function monthPickerHTML() {
 /* ---------------- boas-vindas (liga o aparelho à nuvem) ---------------- */
 function welcomeScreen() {
   return `<div class="lock-screen"><div class="lock-card" style="max-width:420px">
-    <div class="lock-ic">${ic('house-heart')}</div>
+    <img src="img/icon-192.png" alt="" style="width:96px;height:96px;border-radius:26px;margin:0 auto 14px;display:block;box-shadow:var(--shadow)">
     <h2>Bem-vindos ao Nossas Finanças</h2>
     <p class="muted">Para os dados ficarem salvos na nuvem e aparecerem nos dois celulares, conecte este aparelho à casa de vocês.</p>
     <div class="stack" style="margin-top:22px;text-align:left">
