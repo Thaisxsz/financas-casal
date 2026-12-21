@@ -33,6 +33,7 @@ function render() {
   document.body.dataset.theme = p;
   const meta = document.querySelector('meta[name=theme-color]');
   if (meta) meta.content = { thais: '#e48aa6', romulo: '#78a9de', casa: '#7fb89a' }[p];
+  if (!LS.get('household', '') && !LS.get('welcomed', false) && Sync.cfg().url) { $('#app').innerHTML = welcomeScreen(); return; }
   if (PROFILES[p].private && !isOpen(p)) { $('#app').innerHTML = lockScreen(p); return; }
   if (p === 'casa' && kvGet('casa', 'casaPin', null) && !UI.casaOk) { $('#app').innerHTML = lockScreen('casa'); return; }
   const items = navItems(p);
@@ -54,6 +55,7 @@ function render() {
         ${switcherHTML()}
         ${showMonth ? monthPickerHTML() : ''}
       </div>
+      ${!Sync.enabled() && Sync.cfg().url ? `<div class="confirm-banner row between wrap" style="margin-bottom:16px"><span>Os dados estão salvos só neste aparelho e não aparecem no celular do outro.</span><button class="btn sm" data-act="nav" data-v="perfil">Conectar online</button></div>` : ''}
       <div id="view">${VIEWS[UI.view](p)}</div>
     </main>
   </div>
@@ -73,6 +75,21 @@ function switcherHTML() {
 }
 function monthPickerHTML() {
   return `<div class="month-picker"><button data-act="month" data-d="-1" aria-label="Mês anterior">‹</button><span>${monthTitle(UI.month)}</span><button data-act="month" data-d="1" aria-label="Próximo mês">›</button></div>`;
+}
+
+/* ---------------- boas-vindas (liga o aparelho à nuvem) ---------------- */
+function welcomeScreen() {
+  return `<div class="lock-screen"><div class="lock-card" style="max-width:420px">
+    <div class="lock-ic">${ic('house-heart')}</div>
+    <h2>Bem-vindos ao Nossas Finanças</h2>
+    <p class="muted">Para os dados ficarem salvos na nuvem e aparecerem nos dois celulares, conecte este aparelho à casa de vocês.</p>
+    <div class="stack" style="margin-top:22px;text-align:left">
+      <button class="btn block" data-act="welcome-create">É a primeira vez: criar a nossa casa online</button>
+      <button class="btn ghost block" data-act="welcome-join">Já criamos: usar o link de convite</button>
+      <button class="btn line block" data-act="welcome-skip">Agora não (salvar só neste aparelho)</button>
+    </div>
+    <p class="small muted" style="margin-top:18px">Se vocês já criaram a casa em outro aparelho, abra lá <b>Perfil e ajustes</b>, toque em <b>Copiar</b> no link de convite e abra o link aqui.</p>
+  </div></div>`;
 }
 
 /* ---------------- tela de PIN ---------------- */

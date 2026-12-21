@@ -233,15 +233,24 @@ function kvGet(p, k, def) { const it = all(p, 'kv').find(x => x.id === k); retur
 function kvSet(p, k, v) { const cur = all(p, 'kv').find(x => x.id === k); if (cur && JSON.stringify(cur.v) === JSON.stringify(v)) return; put(p, 'kv', { id: k, v }); }
 
 /* ---------------- gravação ---------------- */
-let saveTimer = null;
-function markDirty(p) { DB.pending.add(p); clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 400); }
+// Grava na hora: a casa direto no aparelho; o perfil pessoal é criptografado em seguida (fila).
+let sealChain = Promise.resolve();
+function markDirty(p) {
+  DB.pending.add(p); LS.set('pending', [...DB.pending]);
+  if (p === 'casa') LS.set('casa', DB.casa);
+  else if (DB.priv[p]) sealChain = sealChain.then(async () => { if (!DB.priv[p]) return; publishIncome(p); await sealPersonal(p); LS.set('casa', DB.casa); }).catch(e => console.warn('seal', e));
+  Sync.schedule(800);
+}
 async function saveNow() {
-  clearTimeout(saveTimer);
+  await sealChain;
   for (const p of PEOPLE) if (DB.priv[p] && DB.pending.has(p)) { publishIncome(p); await sealPersonal(p); }
   LS.set('casa', DB.casa);
   LS.set('pending', [...DB.pending]);
   Sync.schedule(800);
 }
+const flush = () => { LS.set('casa', DB.casa); LS.set('pending', [...DB.pending]); if (Sync.enabled() && DB.pending.size) Sync.run(); };
+window.addEventListener('pagehide', flush);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
 async function sealPersonal(p) {
   if (!DB.priv[p] || !DB.keys[p]) return;
   const enc = await encryptJSON(DB.keys[p], DB.priv[p]);
@@ -276,6 +285,7 @@ async function unlock(p, pin) {
   DB.keys[p] = r.key; DB.priv[p] = r.doc; return true;
 }
 async function lock(p) {
+  await sealChain;
   if (!DB.priv[p]) return;
   if (DB.pending.has(p)) { publishIncome(p); await sealPersonal(p); LS.set('casa', DB.casa); }
   DB.priv[p] = null; DB.keys[p] = null;

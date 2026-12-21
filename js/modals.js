@@ -471,6 +471,9 @@ const ACTIONS = {
   'casa-pin': () => pinInputs('PIN da Nossa Casa', async pin => { kvSet('casa', 'casaPin', await sha('casa:' + pin)); UI.casaOk = true; toast('PIN da casa criado'); }, { extra: kvGet('casa', 'casaPin', null) ? '<button class="btn sm danger" id="cp-rm" type="button">Remover PIN da casa</button>' : '<p class="small muted">Opcional. Vocês dois usam o mesmo PIN para abrir a Nossa Casa.</p>' }),
   'copy-invite': () => { navigator.clipboard?.writeText(inviteLink()).then(() => toast('Link copiado. Envie para o outro celular.')).catch(() => toast('Copie o link manualmente')); },
   'sync-now': () => { Sync.run().then(() => { toast(Sync.status === 'ok' ? 'Sincronizado' : 'Falha ao sincronizar'); render(); }); },
+  'welcome-create': () => { LS.set('welcomed', true); ACTIONS['sync-create'](); render(); },
+  'welcome-join': () => { LS.set('welcomed', true); render(); ACTIONS['sync-join'](); },
+  'welcome-skip': () => { LS.set('welcomed', true); render(); },
   'sync-create': () => { LS.set('household', randB64(15).replace(/[+/=]/g, '').slice(0, 18)); DB.pending.add('casa'); Sync.run().then(render); toast('Casa criada online'); },
   'sync-join': () => {
     const m = openModal(`${modalHead('Entrar na nossa casa')}<div class="modal-body stack"><label class="field"><span>Código ou link de convite</span><input class="input" id="j-code"></label></div><div class="modal-foot"><button class="btn line" data-act="close">Cancelar</button><button class="btn" id="j-ok">Entrar</button></div>`, { sm: true });
