@@ -44,7 +44,7 @@ function render() {
   $('#app').innerHTML = `
   <div class="shell">
     <aside class="sidebar">
-      <div class="brand"><img class="brand-logo" src="img/icon-64.png" alt=""> Nossas Finanças</div>
+      <div class="brand"><img class="brand-logo" src="img/icon-64.png?v=2" alt=""> Nossas Finanças</div>
       ${items.map(([id, ic, label]) => `<button class="nav-item ${UI.view === id ? 'active' : ''}" data-act="nav" data-v="${id}"><span class="ic">${ic}</span>${label}</button>`).join('')}
       <div class="spacer"></div>
       <div class="small muted row" style="padding:0 12px"><span id="sync-dot" class="sync-dot"></span>${Sync.enabled() ? 'Sincronizado online' : 'Só neste aparelho'}</div>
