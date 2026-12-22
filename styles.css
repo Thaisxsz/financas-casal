@@ -432,3 +432,5 @@ body { letter-spacing: .015em; }
 .owe-grp:last-of-type { border-bottom: 0; }
 .owe-row { display: flex; align-items: center; gap: 10px; padding: 6px 0 0 4px; }
 .link-btn { background: none; border: 0; padding: 0; color: var(--ink-3); text-decoration: underline; cursor: pointer; font: inherit; }
+.btn.pay-yellow { background: #F2C14E; color: #5A3B00; border-color: #F2C14E; }
+.btn.pay-yellow:hover { background: #E9B23A; }

@@ -21,7 +21,7 @@ const defaultPayment = p => (p === 'casa' ? 'card_casa' : `card_${p}`);
 
 function openTxForm(opts = {}) {
   const p = UI.profile;
-  F = { editId: null, editP: null, type: opts.type || 'despesa', profile: p, amount: '', payment: defaultPayment(p), category: null, store: '', storeOther: '', desc: '', date: todayISO(), parcelado: false, n: 1, split: { on: false, list: [] }, sub: 'Supermercado', proportional: opts.proportional !== false, fromVoice: false, listening: false, source: opts.source || null };
+  F = { editId: null, editP: null, type: opts.type || 'despesa', profile: p, amount: '', payment: defaultPayment(p), category: null, store: '', storeOther: '', desc: '', date: todayISO(), parcelado: false, fixed: false, n: 1, split: { on: false, list: [] }, sub: 'Supermercado', proportional: opts.proportional !== false, fromVoice: false, listening: false, source: opts.source || null };
   if (opts.category) F.category = opts.category;
   if (opts.desc) F.desc = opts.desc;
   F.receipts = [];
@@ -60,6 +60,7 @@ function drawTxForm() {
     <div><div class="small muted" style="font-weight:600;margin-bottom:6px">Comprovante de pagamento</div>${receiptsHTML(f.receipts, { p: f.profile })}</div>
     ${kind === 'receita' && f.profile !== 'casa' ? `<label class="row between card soft" style="padding:14px"><span><b>Entra na conta proporcional?</b><div class="small muted">Desligue para deixar este ganho 100% no seu pessoal.</div></span><span class="switch"><input type="checkbox" id="f-prop" ${f.proportional ? 'checked' : ''}><i></i></span></label>` : ''}
     ${kind === 'despesa' && !editing && cardById(f.payment) ? `<div class="card soft stack" style="padding:14px"><div class="fields"><label class="field"><span>Em quantas vezes?</span><select class="input" id="f-n">${Array.from({ length: 24 }, (_, i) => i + 1).map(i => `<option value="${i}" ${Number(f.n) === i ? 'selected' : ''}>${i}x${i === 1 ? ' (à vista)' : ''}</option>`).join('')}</select></label><div class="field"><span class="small muted" style="font-weight:600">Valor de cada parcela</span><div class="input num" id="f-per" style="background:#fff">${money(parseMoney(f.amount) / (f.n || 1))}</div></div></div><div class="small muted" id="f-inv"></div></div>` : ''}
+    ${kind === 'despesa' && !editing && Number(f.n) <= 1 ? `<label class="row between card soft" style="padding:14px"><span><b>É um gasto fixo?</b><div class="small muted">Entra em Gastos fixos e volta todo mês, vencendo no dia ${Number((f.date || todayISO()).slice(8))}. Este lançamento já conta como pago neste mês.</div></span><span class="switch"><input type="checkbox" id="f-fixed" ${f.fixed ? 'checked' : ''}><i></i></span></label>` : ''}
     ${kind === 'despesa' ? splitEditorHTML('f', f.split, editing) : ''}
   </div>
   <div class="modal-foot">${editing ? '<button class="btn danger" data-act="f-delete" style="margin-right:auto">Excluir</button>' : ''}<button class="btn line" data-act="close">Cancelar</button><button class="btn" data-act="f-save">Salvar</button></div>`;
@@ -67,10 +68,11 @@ function drawTxForm() {
   // campos de texto atualizam o estado sem redesenhar
   const bind = (id, k, fn) => m.querySelector(id)?.addEventListener('input', e => { F[k] = e.target.value; fn && fn(); });
   bind('#f-amount', 'amount', () => { updateInstHint(); const r = $('#f-left'); if (r) r.textContent = splitLeftText(F.split, parseMoney(F.amount)); }); bind('#f-desc', 'desc'); bind('#f-store-other', 'storeOther');
-  m.querySelector('#f-date')?.addEventListener('change', e => { F.date = e.target.value; updateInstHint(); });
+  m.querySelector('#f-date')?.addEventListener('change', e => { F.date = e.target.value; if (m.querySelector('#f-fixed')) drawTxForm(); else updateInstHint(); });
   m.querySelector('#f-pay')?.addEventListener('change', e => { const was = !!cardById(F.payment); F.payment = e.target.value; if (was !== !!cardById(F.payment)) { if (!cardById(F.payment)) F.n = 1; drawTxForm(); } else updateInstHint(); });
-  m.querySelector('#f-n')?.addEventListener('change', e => { F.n = Math.max(1, Number(e.target.value) || 1); updateInstHint(); });
+  m.querySelector('#f-n')?.addEventListener('change', e => { const was = F.n > 1; F.n = Math.max(1, Number(e.target.value) || 1); if (was !== F.n > 1) drawTxForm(); else updateInstHint(); });
   bindSplitEditor(m, 'f', F.split, () => parseMoney(F.amount), drawTxForm);
+  m.querySelector('#f-fixed')?.addEventListener('change', e => { F.fixed = e.target.checked; });
   m.querySelector('#f-prop')?.addEventListener('change', e => { F.proportional = e.target.checked; });
   m.querySelector('#f-parc')?.addEventListener('change', e => { F.parcelado = e.target.checked; drawTxForm(); });
   m.querySelector('#voice-text')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyVoice(e.target.value); } });
@@ -117,9 +119,14 @@ function saveTx() {
   }
   const base = { type: f.type, amount, date: f.date, category: f.category, desc: f.desc.trim(), store: f.type === 'despesa' ? store : '', payment: f.type === 'despesa' ? f.payment : '', sub: f.category === 'alimentacao' ? f.sub : undefined, proportional: f.type === 'receita' && f.profile !== 'casa' ? f.proportional : undefined, source: f.type === 'receita' && f.profile !== 'casa' && f.source ? f.source : undefined, by: UI.profile, receipts: f.receipts.length ? [...f.receipts] : undefined, split: f.type === 'despesa' ? cleanSplit(f.split) : undefined };
   const n = f.type === 'despesa' && cardById(f.payment) ? Math.max(1, Math.min(48, Number(f.n) || 1)) : 1;
+  if (f.type === 'despesa' && f.fixed && n === 1) {
+    const GR = fixedGroups(f.profile), grp = Object.keys(GR).find(g => GR[g].cat === f.category) || 'outros';
+    const fx = put(f.profile, 'fixed', { name: base.desc || findStore(store)?.name || store || findCat(f.category).name, group: grp, category: f.category, amount, dueDay: Number(f.date.slice(8)) || 10, store: findStore(store) ? store : '', start: f.date.slice(0, 7), ...(base.split ? { split: base.split.map(s => ({ id: uid(), name: s.name, amount: s.amount })) } : {}) });
+    Object.assign(base, { fixedId: fx.id, fixedMonth: f.date.slice(0, 7) });
+  }
   createTx(f.profile, base, n);
   if (f.receipts.length) rehomeReceipts(f.receipts, f.profile);
-  closeModal(); toast(n > 1 ? `${n} parcelas lançadas` : 'Lançamento salvo'); render();
+  closeModal(); toast(n > 1 ? `${n} parcelas lançadas` : base.fixedId ? 'Salvo e adicionado aos gastos fixos' : 'Lançamento salvo'); render();
 }
 function createTx(p, base, n = 1) {
   const card = base.type === 'despesa' ? cardById(base.payment) : null;

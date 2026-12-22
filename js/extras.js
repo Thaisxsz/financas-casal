@@ -352,7 +352,7 @@ VIEWS.casamento = () => {
   const total = sum(items, w => w.total), giftTot = sum(sps, x => x.gift), oursTot = round2(total - giftTot);
   const paidUs = sum(sps, x => Math.min(x.paidUs, x.ours)), paidGift = sum(sps, x => Math.min(x.paidGift, x.gift));
   const leftUs = sum(sps, x => x.leftUs), leftGift = sum(sps, x => x.leftGift), sched = sum(sps, x => x.schedUs + x.schedGift);
-  const RED = '#B7791F', ofTotal = v => (total ? pct(v / total * 100) + ' do valor total' : '—');
+  const RED = '#B42318', ofTotal = v => (total ? pct(v / total * 100) + ' do valor total' : '—');
   const stat = (icon, top, who, v, color, sub) => `<div class="card stat"><div class="label"><span class="dot-ic">${ic(icon)}</span><span class="wl"><b>${top}</b><span>${who}</span></span></div><div class="val num" style="color:${color}">${money(v)}</div><div class="sub">${sub}</div></div>`;
   return `<div class="card hero"><div class="label">${ic('rings')} Total do casamento</div><div class="big num">${money(total)}</div><div class="hero-pct"><div>${ic('check', 15)} <b>${total ? pct((paidUs + paidGift) / total * 100) : '0%'}</b> já pago <span class="num">${money(paidUs + paidGift)}</span></div><div>${ic('hourglass', 15)} <b>${total ? pct(round2(Math.max(total - paidUs - paidGift, 0)) / total * 100) : '0%'}</b> falta pagar <span class="num">${money(round2(Math.max(total - paidUs - paidGift, 0)))}</span></div></div><div class="small" style="opacity:.92;margin-top:8px">Parte dos noivos ${money(oursTot)}${giftTot ? ` · ${ic('gift', 14)} presentes ${money(giftTot)}` : ''}${sched ? ` · ${money(sched)} a vencer` : ''}</div></div>
   <div class="grid g2 section wed-stats">
@@ -365,7 +365,7 @@ VIEWS.casamento = () => {
     ${items.length ? `<div class="wed-row v3 head"><span>Fornecedor</span><span>Descrição</span><span class="r">Total</span><span class="r">Já pago</span><span></span></div>
     ${items.map(w => { const st = weddingStatus(w), sp = st.sp; return `<div class="wed-row v3" data-act="wed-edit" data-id="${w.id}">
       <b class="ellipsis">${esc(wName(w))}${isGift(w) ? ` <span style="color:#98A2B3">${ic('gift', 13)}</span>` : ''}</b><span class="w-sup ellipsis">${esc(w.supplier ? (w.what || '—') : '—')}</span><span class="w-tot num">${money(w.total)}</span><span class="w-paid num" style="color:var(--ok)">${money(st.paid)}</span>
-      <span class="w-st">${sp.leftUs > 0.01 || sp.leftGift > 0.01 ? `<button class="btn sm" data-act="wed-pay" data-id="${w.id}">Pagar</button>` : `<span class="pill ok">Pago</span>`}</span></div>`; }).join('')}`
+      <span class="w-st">${sp.leftUs > 0.01 || sp.leftGift > 0.01 ? `<button class="btn sm pay-yellow" data-act="wed-pay" data-id="${w.id}">Pagar</button>` : `<span class="pill ok">Pago</span>`}</span></div>`; }).join('')}`
     : `<div class="empty"><div class="e-ic">${ic('rings')}</div>Adicione os fornecedores do casamento um a um ou importe a planilha de vocês.<br><span class="small">Os valores daqui não entram no saldo nem nas despesas do mês da tela inicial.</span></div>`}
   </div>`;
 };
