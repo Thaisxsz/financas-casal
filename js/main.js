@@ -12,5 +12,14 @@ window.addEventListener('hashchange', () => { if (readInvite()) { render(); Sync
   readInvite();
   render();
   Sync.schedule(300);
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+      const check = () => reg.update().catch(() => {});
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+      setInterval(check, 30 * 60 * 1000);
+    }).catch(() => {});
+    // quando uma versão nova assume, recarrega sozinho (os dados ficam salvos no aparelho)
+    const hadCtrl = !!navigator.serviceWorker.controller; let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!hadCtrl || reloaded || document.querySelector('#modal-root .modal')) return; reloaded = true; location.reload(); });
+  }
 })();
