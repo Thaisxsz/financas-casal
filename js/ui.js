@@ -273,7 +273,7 @@ const VIEWS = {
       <div class="card hero"><div class="label">Gastos fixos de ${MONTHS[Number(ym.slice(5)) - 1]}</div><div class="big num">${money(total)}</div>
         <div class="small" style="margin-top:10px;opacity:.9">${st.filter(s => s.s === 'pago').length} de ${st.length} contas pagas</div></div>
       <div class="card stat"><div class="label"><span class="dot-ic">${ic('check')}</span>Pago</div><div class="val num pos">${money(paid)}</div><div class="sub">${st.filter(s => s.s === 'atrasado').length ? `<span class="pill late">${st.filter(s => s.s === 'atrasado').length} atrasada(s)</span>` : 'Nenhuma em atraso'}</div></div>
-      <div class="card stat"><div class="label"><span class="dot-ic">${ic('hourglass')}</span>Pendente</div><div class="val num" style="color:#a87412">${money(sum(st.filter(s => s.s !== 'pago'), s => s.f.amount))}</div><div class="sub">até o fim do mês</div></div>
+      <div class="card stat"><div class="label"><span class="dot-ic">${ic('hourglass')}</span>Pendente</div><div class="val num" style="color:#a87412">${money(sum(st.filter(s => s.s !== 'pago'), s => fixedMyShare(s.f)))}</div><div class="sub">${st.some(s => s.s !== 'pago' && s.f.split?.length) ? 'só a sua parte das contas divididas' : 'até o fim do mês'}</div></div>
     </div>
     ${splitBoard(p)}
     ${p !== 'casa' ? '' : `<div class="card soft section"><div class="card-title"><h3>${ic('shopping-cart')} Alimentação da casa em ${MONTHS[Number(ym.slice(5)) - 1]}</h3><b class="num" style="font-size:1.3rem">${money(sum(food, t => t.amount))}</b></div>
@@ -412,13 +412,14 @@ function splitBoard(p) {
       ${xs.sort((a, b) => a.t.date.localeCompare(b.t.date)).map(x => `<div class="owe-row"><span class="small muted">${dateBR(x.t.date)}</span><span class="grow ellipsis small">${esc(x.t.desc || findCat(x.t.category).name)}</span><span class="num small">${money(x.s.amount)}</span><button class="btn sm" data-act="split-paid" data-t="${x.t.id}" data-s="${x.s.id}">Recebi</button></div>`).join('')}</div>`).join('') || '<div class="small muted">Ninguém te deve nada agora.</div>'}
     ${recent.length ? `<div class="small muted" style="margin-top:10px">Recebido em ${MONTHS[Number(UI.month.slice(5)) - 1]}: <b class="num" style="color:var(--ok)">${money(sum(recent, x => x.s.amount))}</b> · ${recent.map(x => `${esc(x.s.name)} <button class="link-btn" data-act="split-undo" data-t="${x.t.id}" data-s="${x.s.id}">desfazer</button>`).join(' · ')}</div>` : ''}</div>`;
 }
+const fixedMyShare = f => round2(Math.max(f.amount - sum(f.split || [], s => Number(s.amount) || 0), 0));
 function fixedRow(x) {
   const { f } = x, ym = UI.month, n = fixedNumber(f, ym);
   const pill = x.s === 'pago' ? '<span class="pill ok">Pago</span>' : x.s === 'atrasado' ? '<span class="pill late">Atrasado</span>' : '<span class="pill pend">Pendente</span>';
   return `<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line)">
     ${logoHTML({ store: f.store, desc: f.name, category: f.category }, 'sm')}
     <div class="grow" data-act="fixed-edit" data-id="${f.id}" style="cursor:pointer"><b>${esc(f.name)}</b><div class="small muted">vence dia ${f.dueDay}${n ? ` · Parcela ${n}/${f.financing.total}` : ''}${f.split?.length ? ` · dividido com ${esc(f.split.map(s => s.name).join(', '))}` : ''}</div></div>
-    <div style="text-align:right"><b class="num">${money(x.s === 'pago' ? x.tx.amount : f.amount)}</b><div>${pill}</div></div>
+    <div style="text-align:right"><b class="num">${money(x.s === 'pago' ? x.tx.amount : fixedMyShare(f))}</b>${x.s !== 'pago' && f.split?.length ? `<div class="small muted num">sua parte de ${money(f.amount)}</div>` : ''}<div>${pill}</div></div>
     ${x.s === 'pago' ? `<button class="icon-btn" title="Desfazer pagamento" data-act="fixed-unpay" data-id="${f.id}">${ic('undo-2')}</button>` : `<button class="btn sm" data-act="fixed-pay" data-id="${f.id}">Pagar</button>`}</div>`;
 }
 function inviteLink() { return `${location.origin}${location.pathname}#casa=${Sync.cfg().household}`; }
