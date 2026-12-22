@@ -120,9 +120,16 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 /* ---------------- catálogo ---------------- */
 const catKind = p => (p === 'casa' ? 'casa' : 'pessoal');
 const userCats = p => (typeof DB !== 'undefined' && isOpen(p) ? all(p, 'cats') : []);
-const expCats = p => [...EXP_CATS[catKind(p)].filter(c => c.id !== 'outros'), ...userCats(p)];
+/* categorias padrão podem ser editadas ou excluídas por perfil (guardado em kv catEdits) */
+const catEdits = p => (typeof DB !== 'undefined' && isOpen(p) ? kvGet(p, 'catEdits', {}) || {} : {});
+const builtinCats = p => EXP_CATS[catKind(p)].filter(c => c.id !== 'outros').map(c => ({ ...c, ...(catEdits(p)[c.id] || {}), builtin: true }));
+const expCats = p => [...builtinCats(p).filter(c => !c.deleted), ...userCats(p)];
 function findCat(id) {
-  return [...EXP_CATS.casa, ...EXP_CATS.pessoal, ...INC_CATS, ...['casa', ...PEOPLE].flatMap(userCats)].find(c => c.id === id) || { id, name: 'Outros', icon: 'package', color: '#9AA0A6' };
+  const cur = typeof UI !== 'undefined' ? UI.profile : 'casa';
+  const editsFor = c => { const ps = EXP_CATS.casa.includes(c) ? ['casa'] : [cur, ...PEOPLE].filter(p => p !== 'casa'); for (const p of ps) { const e = catEdits(p)[c.id]; if (e) return e; } return {}; };
+  const base = [...EXP_CATS.casa, ...EXP_CATS.pessoal].find(c => c.id === id);
+  if (base) { const e = editsFor(base); return { ...base, name: e.name || base.name, icon: e.icon || base.icon, color: e.color || base.color }; }
+  return [...INC_CATS, ...['casa', ...PEOPLE].flatMap(userCats)].find(c => c.id === id) || { id, name: 'Outros', icon: 'package', color: '#9AA0A6' };
 }
 const customStores = () => (typeof DB !== 'undefined' ? all('casa', 'stores') : []);
 const allStores = () => [...STORES, ...customStores()];

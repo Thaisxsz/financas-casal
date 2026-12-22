@@ -755,18 +755,29 @@ function openCategory(profile, existing, onDone) {
   m.querySelector('#nc-icons').addEventListener('click', e => { const b = e.target.closest('[data-i]'); if (!b) return; icon = b.dataset.i; $$('#nc-icons button').forEach(x => x.classList.toggle('active', x === b)); draw(); });
   m.querySelector('#nc-colors').addEventListener('click', e => { const b = e.target.closest('[data-c]'); if (!b) return; color = b.dataset.c; $$('#nc-colors button').forEach(x => x.classList.toggle('active', x === b)); draw(); });
   m.querySelector('#nc-x').addEventListener('click', close); m.querySelector('#nc-cancel').addEventListener('click', close);
-  m.querySelector('#nc-del')?.addEventListener('click', () => { del(profile, 'cats', c.id); close(); toast('Categoria excluída. Os lançamentos dela continuam no extrato.'); onDone && onDone(null); });
+  const setEdit = patch => { const e = { ...catEdits(profile) }; e[c.id] = { ...(e[c.id] || {}), ...patch }; kvSet(profile, 'catEdits', e); };
+  m.querySelector('#nc-del')?.addEventListener('click', () => confirmSub(`Excluir a categoria “${esc(c.name)}”? Os lançamentos dela continuam no extrato.`, () => {
+    if (c.builtin) setEdit({ deleted: true }); else del(profile, 'cats', c.id);
+    close(); toast('Categoria excluída'); onDone && onDone(null);
+  }));
   m.querySelector('#nc-ok').addEventListener('click', () => {
     const name = val(m, '#nc-name').trim(); if (!name) return toast('Dê um nome para a categoria');
+    if (c.builtin) { setEdit({ name, icon, color }); close(); toast('Categoria salva'); return onDone && onDone(c); }
     const item = put(profile, 'cats', { ...c, id: c.id || 'c_' + uid(), name, icon, color });
     close(); toast('Categoria salva'); onDone && onDone(item);
   });
 }
+function confirmSub(msg, fn) {
+  const { m, close } = openSub(`<div class="modal-body stack"><p>${msg}</p></div><div class="modal-foot"><button class="btn line" id="cs-no">Cancelar</button><button class="btn danger" id="cs-yes">Excluir</button></div>`);
+  m.querySelector('#cs-no').addEventListener('click', close);
+  m.querySelector('#cs-yes').addEventListener('click', () => { close(); fn(); });
+}
 function categoriesCardHTML(p) {
-  const list = all(p, 'cats');
-  return `<div class="card"><div class="card-title"><h3>Minhas categorias</h3><button class="btn sm ghost" data-act="cat-new">+ Nova categoria</button></div>
-    ${list.length ? `<div class="chips">${list.map(c => `<button class="chip" data-act="cat-edit" data-id="${c.id}"><span class="cat-ic" style="width:24px;height:24px;border-radius:8px;background:${c.color}33">${ic(c.icon, 15)}</span>${esc(c.name)}</button>`).join('')}</div>`
-      : `<p class="small muted">Crie categorias com ícone e cor para ${p === 'casa' ? 'a casa' : 'o seu perfil'}.</p>`}</div>`;
+  const list = expCats(p), gone = builtinCats(p).filter(c => c.deleted);
+  return `<div class="card"><div class="card-title"><h3>Categorias</h3><button class="btn sm ghost" data-act="cat-new">+ Nova categoria</button></div>
+    <p class="small muted" style="margin-top:0">Toque numa categoria para editar o nome, o ícone e a cor, ou para excluir.</p>
+    <div class="chips">${list.map(c => `<button class="chip" data-act="cat-edit" data-id="${c.id}"><span class="cat-ic" style="width:24px;height:24px;border-radius:8px;background:${c.color}33">${ic(c.icon, 15)}</span>${esc(c.name)}${ic('pencil', 13)}</button>`).join('')}</div>
+    ${gone.length ? `<div class="small muted" style="margin-top:12px">Excluídas: ${gone.map(c => `${esc(c.name)} <a href="#" data-act="cat-restore" data-id="${c.id}">restaurar</a>`).join(' · ')}</div>` : ''}</div>`;
 }
 
 /* =================== PDF do casamento =================== */
@@ -832,7 +843,8 @@ function linesToWeddingTSV(lines) {
 Object.assign(ACTIONS, {
   'f-newcat': () => openCategory(F.profile, null, c => { if (c && F) { F.category = c.id; drawTxForm(); } }),
   'cat-new': () => openCategory(UI.profile, null, () => render()),
-  'cat-edit': d => openCategory(UI.profile, getItem(UI.profile, 'cats', d.id), () => render()),
+  'cat-edit': d => openCategory(UI.profile, getItem(UI.profile, 'cats', d.id) || builtinCats(UI.profile).find(c => c.id === d.id), () => render()),
+  'cat-restore': d => { const e = { ...catEdits(UI.profile) }; if (e[d.id]) { e[d.id] = { ...e[d.id] }; delete e[d.id].deleted; kvSet(UI.profile, 'catEdits', e); } render(); },
 });
 
 /* =================== fatura do cartão em PDF =================== */

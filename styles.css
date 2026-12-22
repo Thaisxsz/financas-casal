@@ -390,3 +390,13 @@ body[data-theme="thais"] { --exp: #A3245E; }
 body[data-theme="casa"] { --exp: #B42318; }
 body[data-theme="romulo"] { --exp: #1E3A8A; }
 body[data-theme] .neg, body[data-theme] .tx .amt:not(.pos) { color: var(--exp); }
+
+/* tipografia: tudo em maiúsculas; títulos em negrito, texto normal; visual suave */
+body { text-transform: uppercase; letter-spacing: .025em; font-weight: 400; }
+button { text-transform: inherit; letter-spacing: inherit; }
+input, textarea, select, option, .input, a[href^="mailto:"] { text-transform: none; letter-spacing: normal; }
+h1, h2, h3, h4, .card-title h3, .modal-head h3, .brand { font-weight: 700; letter-spacing: .04em; }
+h3 { font-size: .95rem; }
+.tx .ellipsis[style*="font-weight:600"], .detail-row b, .wed-row > b, .chip, .nav-item, .seg button, .cat-opt, .btn { font-weight: 500; }
+.stat .label, .hero .label, .tiny-lbl, .wed-row.head, .fe-row.head, .pay-row.head, label.field > span, div.field > span { font-weight: 600; letter-spacing: .05em; }
+.val, .big, .amt, .num { letter-spacing: 0; }
