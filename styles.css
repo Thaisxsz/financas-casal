@@ -400,3 +400,6 @@ h3 { font-size: .95rem; }
 .tx .ellipsis[style*="font-weight:600"], .detail-row b, .wed-row > b, .chip, .nav-item, .seg button, .cat-opt, .btn { font-weight: 500; }
 .stat .label, .hero .label, .tiny-lbl, .wed-row.head, .fe-row.head, .pay-row.head, label.field > span, div.field > span { font-weight: 600; letter-spacing: .05em; }
 .val, .big, .amt, .num { letter-spacing: 0; }
+/* letras um pouco menores */
+html { font-size: 14.5px; }
+body { letter-spacing: .015em; }
