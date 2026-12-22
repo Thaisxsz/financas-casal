@@ -385,6 +385,8 @@ table.simple td { padding: 10px 6px; border-bottom: 1px solid var(--line); }
 .card .label .wl b { font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; }
 .card .label .wl span { font-size: .82rem; opacity: .85; }
 @media (max-width: 520px) { .fe-row { font-size: .76rem; gap: 4px; } }
-/* Rômulo: gastos em azul escuro */
-body[data-theme="romulo"] .neg { color: #1E3A8A; }
-body[data-theme="romulo"] .tx .amt:not(.pos) { color: #1E3A8A; }
+/* cor dos gastos por perfil: Thaís rosa escuro, Casa vermelho escuro, Rômulo azul escuro */
+body[data-theme="thais"] { --exp: #A3245E; }
+body[data-theme="casa"] { --exp: #B42318; }
+body[data-theme="romulo"] { --exp: #1E3A8A; }
+body[data-theme] .neg, body[data-theme] .tx .amt:not(.pos) { color: var(--exp); }
