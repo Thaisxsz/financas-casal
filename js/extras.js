@@ -303,41 +303,58 @@ function openFreela(p, txId) {
 }
 
 /* =================== casamento =================== */
-/* entrada + pagamentos já vencidos = já pago; o que está agendado (ex.: parcelas futuras do cartão) ainda é "a pagar" */
-const isDue = x => !x.date || x.date <= todayISO();
+/* Pagamentos ao fornecedor: cada um é "pago" ou "a pagar" (com data limite).
+   Parcelas do cartão contam como pagas quando chega o vencimento.
+   Estado de cada um: pago (verde) · devido (rosa escuro: a pagar e a data já chegou) · futuro (amarelo: ainda não venceu). */
+const pState = x => (x.status === 'apagar' ? (x.date && x.date > todayISO() ? 'futuro' : 'devido') : (!x.date || x.date <= todayISO() ? 'pago' : 'futuro'));
+const P_COLOR = { pago: 'var(--ok)', devido: '#A3245E', futuro: '#B7791F' };
+const P_LABEL = { pago: 'Pago', devido: 'A pagar', futuro: 'A vencer' };
+const isDue = x => pState(x) === 'pago';
 const wPayments = w => (w.payments || []).reduce((a, x) => a + (Number(x.amount) || 0), 0);
-const wEntrada = w => (w.entrada != null ? Number(w.entrada) || 0 : Math.max(round2((w.paid || 0) - wPayments(w)), 0));
+const wEntrada = w => (w.v2 ? 0 : (w.entrada != null ? Number(w.entrada) || 0 : Math.max(round2((w.paid || 0) - wPayments(w)), 0)));
 const wPaid = w => round2(wEntrada(w) + (w.payments || []).filter(isDue).reduce((a, x) => a + (Number(x.amount) || 0), 0));
 const wName = w => w.supplier || w.what || 'Fornecedor';
 const isGift = w => w.payer === 'presente';
 const giverName = w => w.giver || 'Presente';
 const wGift = w => (isGift(w) ? Math.min(Math.max(w.giftAmount != null ? Number(w.giftAmount) || 0 : (w.total || 0), 0), w.total || 0) : 0);
-const paidBy = (w, who, due = true) => round2((((w.entradaBy || 'casal') === who) && due ? wEntrada(w) : 0) + (w.payments || []).filter(x => (x.by || 'casal') === who && (due ? isDue(x) : !isDue(x))).reduce((a, x) => a + (Number(x.amount) || 0), 0));
+const sumBy = (w, who, st) => round2((w.payments || []).filter(x => (x.by || 'casal') === who && pState(x) === st).reduce((a, x) => a + (Number(x.amount) || 0), 0));
 function weddingSplit(w) {
-  const gift = wGift(w), ours = round2((w.total || 0) - gift);
-  const paidUs = paidBy(w, 'casal'), paidGift = paidBy(w, 'presente');
-  return { gift, ours, paidUs, paidGift, schedUs: paidBy(w, 'casal', false), schedGift: paidBy(w, 'presente', false), leftUs: Math.max(round2(ours - paidUs), 0), leftGift: Math.max(round2(gift - paidGift), 0) };
+  const gift = wGift(w), ours = round2((w.total || 0) - gift), ent = wEntrada(w), entGift = (w.entradaBy || 'casal') === 'presente';
+  const paidUs = round2(sumBy(w, 'casal', 'pago') + (entGift ? 0 : ent)), paidGift = round2(sumBy(w, 'presente', 'pago') + (entGift ? ent : 0));
+  return { gift, ours, paidUs, paidGift, schedUs: sumBy(w, 'casal', 'futuro'), schedGift: sumBy(w, 'presente', 'futuro'), dueUs: sumBy(w, 'casal', 'devido'), dueGift: sumBy(w, 'presente', 'devido'), leftUs: Math.max(round2(ours - paidUs), 0), leftGift: Math.max(round2(gift - paidGift), 0) };
+}
+/* versão anterior: entrada e data limite ficavam no fornecedor; viram pagamentos na lista */
+function migrateWedding() {
+  all('casa', 'wedding').filter(w => !w.v2).forEach(w => {
+    const pays = [...(w.payments || [])], ent = wEntrada(w);
+    if (ent > 0) pays.unshift({ id: uid(), date: '', amount: ent, by: w.entradaBy || 'casal', method: '', note: 'Entrada', receipts: [] });
+    const tmp = { ...w, v2: true, payments: pays }, sp = weddingSplit(tmp);
+    const rest = round2(sp.leftUs - sp.schedUs - sp.dueUs);
+    if (w.deadline && rest > 0) pays.push({ id: uid(), date: w.deadline, amount: rest, by: 'casal', method: '', status: 'apagar', note: 'Restante', receipts: [] });
+    put('casa', 'wedding', { ...w, v2: true, payments: pays, entrada: 0, paid: round2(pays.filter(isDue).reduce((a, x) => a + x.amount, 0)) });
+  });
 }
 function weddingStatus(w) {
   const sp = weddingSplit(w), paid = wPaid(w), left = sp.leftUs;
   const giftLbl = isGift(w) ? (sp.gift >= (w.total || 0) ? `Presente de ${giverName(w)}` : `Parte presente de ${giverName(w)}`) : '';
   if (w.total > 0 && sp.leftUs <= 0 && sp.leftGift <= 0) return { k: 'pago', label: giftLbl ? `Pago · ${giftLbl.toLowerCase()}` : 'Pago', cls: 'ok', left, paid, sp, giftLbl };
-  const late = w.deadline && w.deadline < todayISO();
-  const sched = sp.schedUs + sp.schedGift >= sp.leftUs + sp.leftGift - 0.01;
-  if (sched) return { k: 'agendado', label: 'Parcelas agendadas', cls: 'pend', left, paid, sp, giftLbl };
+  if (sp.dueUs + sp.dueGift > 0) return { k: 'devido', label: 'Pagamento vencido', cls: 'late', left, paid, sp, giftLbl };
+  if (sp.schedUs + sp.schedGift >= sp.leftUs + sp.leftGift - 0.01) return { k: 'agendado', label: 'Pagamentos agendados', cls: 'pend', left, paid, sp, giftLbl };
   if (!sp.leftUs && sp.leftGift) return { k: 'presente', label: giftLbl, cls: 'gift', left, paid, sp, giftLbl };
-  if (paid > 0) return { k: 'entrada', label: late ? 'Pagando · vencido' : 'Pagando', cls: late ? 'late' : 'pend', left, paid, sp, giftLbl };
-  return { k: 'falta', label: late ? 'A pagar · vencido' : 'A pagar', cls: late ? 'late' : 'pend', left, paid, sp, giftLbl };
+  if (paid > 0) return { k: 'entrada', label: 'Pagando', cls: 'pend', left, paid, sp, giftLbl };
+  return { k: 'falta', label: 'A pagar', cls: 'pend', left, paid, sp, giftLbl };
 }
+const nextDue = w => (w.payments || []).filter(x => pState(x) !== 'pago' && x.date).sort((a, b) => a.date.localeCompare(b.date))[0];
 VIEWS.casamento = () => {
-  const items = all('casa', 'wedding').sort((a, b) => (a.deadline || '9999').localeCompare(b.deadline || '9999') || wName(a).localeCompare(wName(b)));
+  migrateWedding();
+  const items = all('casa', 'wedding').sort((a, b) => ((nextDue(a)?.date) || '9999').localeCompare((nextDue(b)?.date) || '9999') || wName(a).localeCompare(wName(b)));
   const sps = items.map(weddingSplit);
   const total = sum(items, w => w.total), giftTot = sum(sps, x => x.gift), oursTot = round2(total - giftTot);
   const paidUs = sum(sps, x => Math.min(x.paidUs, x.ours)), paidGift = sum(sps, x => Math.min(x.paidGift, x.gift));
   const leftUs = sum(sps, x => x.leftUs), leftGift = sum(sps, x => x.leftGift), sched = sum(sps, x => x.schedUs + x.schedGift);
   const RED = '#B42318', ofTotal = v => (total ? pct(v / total * 100) + ' do valor total' : '—');
   const stat = (icon, top, who, v, color, sub) => `<div class="card stat"><div class="label"><span class="dot-ic">${ic(icon)}</span><span class="wl"><b>${top}</b><span>${who}</span></span></div><div class="val num" style="color:${color}">${money(v)}</div><div class="sub">${sub}</div></div>`;
-  return `<div class="card hero"><div class="label">${ic('rings')} Total do casamento</div><div class="big num">${money(total)}</div><div class="small" style="opacity:.92;margin-top:10px">Parte dos noivos ${money(oursTot)}${giftTot ? ` · ${ic('gift', 14)} presentes ${money(giftTot)}` : ''}${sched ? ` · ${money(sched)} em parcelas agendadas` : ''}</div></div>
+  return `<div class="card hero"><div class="label">${ic('rings')} Total do casamento</div><div class="big num">${money(total)}</div><div class="small" style="opacity:.92;margin-top:10px">Parte dos noivos ${money(oursTot)}${giftTot ? ` · ${ic('gift', 14)} presentes ${money(giftTot)}` : ''}${sched ? ` · ${money(sched)} a vencer` : ''}</div></div>
   <div class="grid g2 section wed-stats">
     ${stat('check', 'Pago', 'noivos', paidUs, 'var(--ok)', ofTotal(paidUs))}
     ${stat('gift', 'Pago', 'presentes', paidGift, 'var(--ok)', ofTotal(paidGift))}
@@ -345,11 +362,12 @@ VIEWS.casamento = () => {
     ${stat('gift', 'A pagar', 'presentes', leftGift, RED, ofTotal(leftGift))}
   </div>
   <div class="card section"><div class="card-title"><h3>Fornecedores</h3><div class="row wrap"><button class="btn sm line" data-act="wed-import">${ic('upload')} Importar planilha</button><button class="btn sm" data-act="wed-edit">+ Adicionar fornecedor</button></div></div>
-    ${items.length ? `<div class="wed-row head"><span>Fornecedor</span><span>Descrição</span><span>Contratado</span><span>Já pago</span><span>A pagar</span><span>Data limite</span><span>Status</span></div>
-    ${items.map(w => { const st = weddingStatus(w), sp = st.sp; return `<div class="wed-row" data-act="wed-edit" data-id="${w.id}">
-      <b class="ellipsis">${esc(wName(w))}</b><span class="w-sup ellipsis">${esc(w.supplier ? (w.what || '—') : '—')}</span><span class="w-tot num">${money(w.total)}${sp.gift ? `<div class="small muted">${ic('gift', 12)} presente ${money(sp.gift)}</div>` : ''}</span><span class="w-paid num">${money(st.paid)}${sp.paidGift ? `<div class="small muted">nós ${money(sp.paidUs)} · presente ${money(sp.paidGift)}</div>` : ''}${sp.schedUs + sp.schedGift ? `<div class="small muted">+ ${money(sp.schedUs + sp.schedGift)} agendado</div>` : ''}</span>
-      <span class="num"><b style="color:${sp.leftUs > 0 ? RED : 'var(--ok)'}">${money(sp.leftUs)}</b>${sp.leftGift ? `<div class="small" style="color:${RED}">+ ${money(sp.leftGift)} do presente</div>` : ''}</span><span class="w-date">${w.deadline ? dateBR(w.deadline) : '—'}</span>
-      <span class="w-st"><span class="pill ${st.cls}">${st.giftLbl && st.k !== 'pago' ? ic('gift', 13) + ' ' : ''}${esc(st.label)}</span>${sp.leftUs - sp.schedUs > 0.01 || sp.leftGift - sp.schedGift > 0.01 ? `<button class="btn sm" data-act="wed-pay" data-id="${w.id}">Pagar</button>` : '<span></span>'}</span></div>`; }).join('')}`
+    ${items.length ? `<div class="wed-row head"><span>Fornecedor</span><span>Descrição</span><span>Contratado</span><span>Já pago</span><span>A pagar</span><span>Próximo vencimento</span><span>Status</span></div>
+    ${items.map(w => { const st = weddingStatus(w), sp = st.sp, nd = nextDue(w); return `<div class="wed-row" data-act="wed-edit" data-id="${w.id}">
+      <b class="ellipsis">${esc(wName(w))}</b><span class="w-sup ellipsis">${esc(w.supplier ? (w.what || '—') : '—')}</span><span class="w-tot num">${money(w.total)}${sp.gift ? `<div class="small muted">${ic('gift', 12)} presente ${money(sp.gift)}</div>` : ''}</span><span class="w-paid num" style="color:var(--ok)">${money(st.paid)}${sp.paidGift ? `<div class="small muted">nós ${money(sp.paidUs)} · presente ${money(sp.paidGift)}</div>` : ''}</span>
+      <span class="num"><b style="color:${sp.leftUs > 0 ? '#A3245E' : 'var(--ok)'}">${money(sp.leftUs)}</b>${sp.leftGift ? `<div class="small" style="color:#A3245E">+ ${money(sp.leftGift)} do presente</div>` : ''}</span>
+      <span class="w-date">${nd ? `<span style="color:${P_COLOR[pState(nd)]}">${dateBR(nd.date)}</span><div class="small muted num">${money(nd.amount)}</div>` : '—'}</span>
+      <span class="w-st"><span class="pill ${st.cls}">${st.giftLbl && st.k !== 'pago' ? ic('gift', 13) + ' ' : ''}${esc(st.label)}</span>${sp.leftUs > 0.01 || sp.leftGift > 0.01 ? `<button class="btn sm" data-act="wed-pay" data-id="${w.id}">Pagar</button>` : '<span></span>'}</span></div>`; }).join('')}`
     : `<div class="empty"><div class="e-ic">${ic('rings')}</div>Adicione os fornecedores do casamento um a um ou importe a planilha de vocês.<br><span class="small">Os valores daqui não entram no saldo nem nas despesas do mês da tela inicial.</span></div>`}
   </div>`;
 };
@@ -358,13 +376,14 @@ const methodSelect = (id, cur = 'pix') => `<select class="input" id="${id}">${PA
 const methodText = x => (x.method === 'cartao' ? (x.cardName || 'Cartão de crédito') : ((PAY_METHODS.find(m => m[0] === x.method) || [])[1] || ''));
 const whoSelect = (id, cur, giver) => `<select class="input" id="${id}"><option value="casal" ${cur !== 'presente' ? 'selected' : ''}>Nós</option><option value="presente" ${cur === 'presente' ? 'selected' : ''}>${esc(giver || 'Quem deu o presente')}</option></select>`;
 /* formulário de novo pagamento (usado no fornecedor e no botão Pagar) */
-function payFormHTML(k, { amount = '', gift = false, giver = '' } = {}) {
+function payFormHTML(k, { amount = '', gift = false, giver = '', allowPending = true } = {}) {
   const cards = all('casa', 'cards');
-  return `<div class="fields">
-    <label class="field"><span>Valor${gift ? '' : ''}</span>${moneyField(`${k}-v`, amount)}</label>
-    <label class="field"><span>Data do pagamento</span><input class="input" type="date" id="${k}-d" value="${todayISO()}"></label>
-    <label class="field"><span>Forma de pagamento</span>${methodSelect(`${k}-m`)}</label>
-    ${gift ? `<label class="field"><span>Quem pagou</span>${whoSelect(`${k}-by`, 'casal', giver)}</label>` : ''}
+  return `${allowPending ? `<div class="seg dark" id="${k}-st" style="margin-bottom:10px"><button type="button" data-v="pago" class="active">${ic('check', 16)} Pago</button><button type="button" data-v="apagar">${ic('hourglass', 16)} A pagar</button></div>` : ''}
+  <div class="fields">
+    <label class="field"><span>Valor</span>${moneyField(`${k}-v`, amount)}</label>
+    <label class="field"><span id="${k}-dl">Data do pagamento</span><input class="input" type="date" id="${k}-d" value="${todayISO()}"></label>
+    <label class="field ${k}-paidonly"><span>Forma de pagamento</span>${methodSelect(`${k}-m`)}</label>
+    ${gift ? `<label class="field"><span>Quem paga</span>${whoSelect(`${k}-by`, 'casal', giver)}</label>` : ''}
     <div class="full ${k}-card fields" style="display:none">
       <label class="field"><span>Cartão</span><select class="input" id="${k}-c">${cards.map(c => `<option value="${c.id}" data-close="${c.closingDay}" data-due="${c.dueDay}">${esc(c.name)}</option>`).join('')}<option value="outro" data-close="" data-due="">Outro cartão</option></select></label>
       <label class="field"><span>Parcelas</span><input class="input" type="number" min="1" max="24" id="${k}-n" value="1"></label>
@@ -373,9 +392,13 @@ function payFormHTML(k, { amount = '', gift = false, giver = '' } = {}) {
       <label class="field full ${k}-cname" style="display:none"><span>Nome do cartão</span><input class="input" id="${k}-cname" placeholder="Ex.: Nubank da Thaís"></label>
       <div class="full small muted" id="${k}-prev"></div></div></div>`;
 }
+const payStatus = (m, k) => m.querySelector(`#${k}-st button.active`)?.dataset.v || 'pago';
 function bindPayForm(m, k) {
   const card = () => {
-    const isCard = val(m, `#${k}-m`) === 'cartao';
+    const pending = payStatus(m, k) === 'apagar';
+    m.querySelectorAll(`.${k}-paidonly`).forEach(el => { el.style.display = pending ? 'none' : ''; });
+    m.querySelector(`#${k}-dl`).textContent = pending ? 'Data limite' : 'Data do pagamento';
+    const isCard = !pending && val(m, `#${k}-m`) === 'cartao';
     m.querySelector(`.${k}-card`).style.display = isCard ? '' : 'none';
     const sel = m.querySelector(`#${k}-c`), opt = sel.selectedOptions[0];
     m.querySelector(`.${k}-cname`).style.display = sel.value === 'outro' ? '' : 'none';
@@ -387,6 +410,7 @@ function bindPayForm(m, k) {
     m.querySelector(`#${k}-prev`).textContent = r && r.length ? `${r.length > 1 ? `${r.length}x de ${money(r[0].amount)}` : 'À vista'} · 1ª parcela vence em ${dateBR(r[0].date)}${r.length > 1 ? `, última em ${dateBR(r[r.length - 1].date)}` : ''}` : 'Informe o valor e os dias de fechamento e vencimento do cartão.';
   };
   const fillDays = () => { const { opt } = card(); if (opt && opt.value !== 'outro') { m.querySelector(`#${k}-close`).value = opt.dataset.close; m.querySelector(`#${k}-due`).value = opt.dataset.due; } prev(); };
+  m.querySelectorAll(`#${k}-st button`).forEach(b => b.addEventListener('click', () => { m.querySelectorAll(`#${k}-st button`).forEach(x => x.classList.toggle('active', x === b)); fillDays(); }));
   m.querySelector(`#${k}-m`).addEventListener('change', fillDays);
   m.querySelector(`#${k}-c`).addEventListener('change', fillDays);
   [`#${k}-v`, `#${k}-d`, `#${k}-n`, `#${k}-close`, `#${k}-due`].forEach(s => m.querySelector(s).addEventListener('input', prev));
@@ -395,7 +419,9 @@ function bindPayForm(m, k) {
 /* devolve os pagamentos (1 ou várias parcelas com o vencimento de cada fatura) */
 function readPayForm(m, k, { preview = false, receipts = [] } = {}) {
   const amount = parseMoney(val(m, `#${k}-v`)); if (!(amount > 0)) { if (!preview) toast('Informe o valor'); return null; }
-  const date = val(m, `#${k}-d`) || todayISO(), method = val(m, `#${k}-m`), by = m.querySelector(`#${k}-by`) ? val(m, `#${k}-by`) : 'casal';
+  const date = val(m, `#${k}-d`) || todayISO(), by = m.querySelector(`#${k}-by`) ? val(m, `#${k}-by`) : 'casal';
+  if (payStatus(m, k) === 'apagar') return [{ id: uid(), date, amount, by, method: '', status: 'apagar', receipts }];
+  const method = val(m, `#${k}-m`);
   if (method !== 'cartao') return [{ id: uid(), date, amount, by, method, receipts }];
   const closingDay = Number(val(m, `#${k}-close`)), dueDay = Number(val(m, `#${k}-due`));
   if (!(closingDay >= 1 && closingDay <= 31 && dueDay >= 1 && dueDay <= 31)) { if (!preview) toast('Informe quando o cartão fecha e vence'); return null; }
@@ -405,61 +431,59 @@ function readPayForm(m, k, { preview = false, receipts = [] } = {}) {
   return Array.from({ length: n }, (_, i) => ({ id: uid(), date: dueDateOf(cc, addMonths(first, i)), purchase: date, amount: i < n - 1 ? per : round2(amount - per * (n - 1)), by, method, cardName, inst: n > 1 ? { k: i + 1, n, group } : null, receipts: i === 0 ? receipts : [] }));
 }
 function openWedding(id) {
-  const w = id ? getItem('casa', 'wedding', id) : { what: '', supplier: '', total: 0, entrada: 0, deadline: '', notes: '', payments: [], payer: 'casal' };
+  if (id) migrateWedding();
+  const w = id ? getItem('casa', 'wedding', id) : { what: '', supplier: '', total: 0, notes: '', payments: [], payer: 'casal', v2: true };
   let pays = (w.payments || []).map(x => ({ id: x.id || uid(), by: 'casal', ...x })), payer = w.payer || 'casal';
   let newRc = [];
   let giftAll = isGift(w) ? (w.giftAmount == null || wGift(w) >= (w.total || 0)) : false;
   const m = openModal(`${modalHead(id ? esc(wName(w)) : 'Novo fornecedor')}<div class="modal-body stack"><div class="fields">
     <label class="field full"><span>Fornecedor</span><input class="input" id="w-sup" value="${esc(w.supplier || '')}" placeholder="Ex.: Buffet Sabor & Arte"></label>
     <label class="field full"><span>Descrição</span><input class="input" id="w-what" value="${esc(w.what || '')}" placeholder="Ex.: Buffet, fotógrafo, vestido"></label>
-    <label class="field"><span>Contratado (valor total)</span>${moneyField('w-total', w.total)}</label>
-    <label class="field"><span>Data limite de pagamento</span><input class="input" type="date" id="w-date" value="${w.deadline || ''}"></label>
+    <label class="field full"><span>Contratado (valor total)</span>${moneyField('w-total', w.total)}</label>
     <div class="field full"><span>Quem paga</span><div class="seg" id="w-payer"><button type="button" data-v="casal">${ic('users', 16)} Só nós</button><button type="button" data-v="presente">${ic('gift', 16)} Tem presente (tudo ou uma parte)</button></div></div>
     <div class="full w-g card" style="background:#F7F8FA;box-shadow:none;padding:14px"><div class="fields">
       <label class="field full"><span>Presente de quem?</span><input class="input" id="w-giver" value="${esc(w.giver || '')}" placeholder="Ex.: Meus sogros"></label>
       <div class="field full"><span>Quanto do valor é presente</span><div class="seg" id="w-gall"><button type="button" data-v="1">Tudo</button><button type="button" data-v="0">Uma parte</button></div></div>
       <label class="field" id="w-gamt-f"><span>Valor do presente</span>${moneyField('w-gamt', w.giftAmount != null ? w.giftAmount : '')}</label>
       <div class="field" id="w-gours" style="align-self:end"></div></div></div>
-    <label class="field"><span>Entrada</span>${moneyField('w-ent', wEntrada(w))}</label>
-    <label class="field w-eby"><span>Entrada paga por</span>${whoSelect('w-entby', w.entradaBy, w.giver)}</label>
     <label class="field full"><span>Observações</span><input class="input" id="w-notes" value="${esc(w.notes || '')}" placeholder="Opcional"></label></div>
-    <div class="card" style="background:var(--c-50);box-shadow:none;padding:14px">
+    <div class="card pay-box">
+      <div class="small" style="font-weight:700;margin-bottom:8px">Novo pagamento</div>
+      <div id="w-pf"></div>
+      <div class="row between wrap" style="gap:8px;margin-top:10px"><div class="w-newrc"></div><button type="button" class="btn sm" id="w-padd">+ Adicionar</button></div></div>
+    <div class="card pay-box">
       <b>Pagamentos ao fornecedor</b>
-      <div class="small" style="font-weight:650;margin:10px 0 4px">Transações:</div>
+      <div class="small muted" style="margin:10px 0 4px">Transações</div>
       <div class="pay-row head"><span>Data</span><span>Quem pagou</span><span>Valor</span><span>Parcela</span><span></span></div>
       <div id="w-pays"></div>
-      <div style="margin-top:12px;padding-top:12px;border-top:1px dashed var(--line)"><div class="small" style="font-weight:650;margin-bottom:8px">Novo pagamento</div>
-        <div id="w-pf"></div>
-        <div class="row between wrap" style="gap:8px;margin-top:10px"><div class="w-newrc"></div><button type="button" class="btn sm" id="w-padd">+ Adicionar pagamento</button></div></div>
       <div id="w-sum" style="margin-top:12px"></div></div></div>
     <div class="modal-foot">${id ? '<button class="btn danger" id="w-del" style="margin-right:auto">Excluir</button>' : ''}<button class="btn line" data-act="close">Cancelar</button><button class="btn" id="w-ok">Salvar</button></div>`);
   const drawPayForm = () => { m.querySelector('#w-pf').innerHTML = payFormHTML('wq', { gift: payer === 'presente', giver: val(m, '#w-giver').trim() }); bindPayForm(m, 'wq'); };
   const draft = () => {
     const total = parseMoney(val(m, '#w-total'));
-    return { ...w, total, payer, giver: val(m, '#w-giver').trim(), giftAmount: payer === 'presente' ? (giftAll ? total : parseMoney(val(m, '#w-gamt'))) : null, entrada: parseMoney(val(m, '#w-ent')), entradaBy: payer === 'presente' ? val(m, '#w-entby') : 'casal', payments: pays };
+    return { ...w, v2: true, entrada: 0, total, payer, giver: val(m, '#w-giver').trim(), giftAmount: payer === 'presente' ? (giftAll ? total : parseMoney(val(m, '#w-gamt'))) : null, payments: pays };
   };
   const draw = () => {
     const gv = val(m, '#w-giver').trim() || 'Quem deu o presente';
-    m.querySelectorAll('#w-entby option[value=presente], #wq-by option[value=presente]').forEach(o => { o.textContent = gv; });
+    m.querySelectorAll('#wq-by option[value=presente]').forEach(o => { o.textContent = gv; });
     m.querySelectorAll('#w-payer button').forEach(b => b.classList.toggle('active', b.dataset.v === payer));
     m.querySelectorAll('#w-gall button').forEach(b => b.classList.toggle('active', (b.dataset.v === '1') === giftAll));
-    m.querySelectorAll('.w-g, .w-eby').forEach(el => { el.style.display = payer === 'presente' ? '' : 'none'; });
+    m.querySelectorAll('.w-g').forEach(el => { el.style.display = payer === 'presente' ? '' : 'none'; });
     m.querySelector('#w-gamt-f').style.display = giftAll ? 'none' : '';
     const d = draft(), sp = weddingSplit(d), total = d.total;
     m.querySelector('#w-gours').innerHTML = giftAll ? '' : `<div class="small">Nossa parte: <b class="num">${money(sp.ours)}</b></div>`;
-    m.querySelector('#w-pays').innerHTML = pays.length ? pays.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => `<div class="w-pay" data-pid="${x.id}">
-      <div class="pay-row"><span>${dateBR(x.date)}${isDue(x) ? '' : ' <span class="pill pend" style="padding:1px 6px">a vencer</span>'}</span><span>${x.by === 'presente' ? esc(gv) : 'Nós'}</span><b class="num">${money(x.amount)}</b><span>${x.inst ? `${x.inst.k}/${x.inst.n}` : 'À vista'}</span><button type="button" class="icon-btn" data-rm="${x.id}" aria-label="Remover">${ic('x', 16)}</button></div>
-      <div class="row between small muted" style="gap:8px"><span>${esc(methodText(x))}${x.purchase && x.purchase !== x.date ? ` · compra em ${dateBR(x.purchase)}` : ''}</span>${receiptsHTML(x.receipts || [], { p: 'casa' }).replace('class="rc-list"', 'class="rc-list sm"')}</div></div>`).join('') : '<div class="small muted" style="padding:6px 0">Nenhum pagamento além da entrada.</div>';
-    const line = (l, v) => `<div class="row between small"><span>${l}</span><span class="num">${v}</span></div>`;
-    const schedTot = sp.schedUs + sp.schedGift;
-    m.querySelector('#w-sum').innerHTML = payer === 'presente'
-      ? `${line('Contratado', money(total))}${line(`${ic('gift', 12)} Presente de ${esc(gv)}`, money(sp.gift))}${line('Nossa parte', money(sp.ours))}${schedTot ? line('Parcelas a vencer', money(schedTot)) : ''}
-         <div class="row between" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)"><b>Falta nós pagarmos</b><b class="num" style="color:${sp.leftUs > 0 ? '#B42318' : 'var(--ok)'}">${money(sp.leftUs)}</b></div>
-         <div class="row between"><b style="color:#B42318">Falta ${esc(gv)} pagar</b><b class="num" style="color:#B42318">${money(sp.leftGift)}</b></div>
-         <div class="small muted" style="margin-top:4px">Já pago: nós ${money(sp.paidUs)} · presente ${money(sp.paidGift)}</div>`
-      : `${line('Contratado', money(total))}${line('− Entrada', money(d.entrada))}${line('− Pagamentos já feitos', money(round2(sp.paidUs - (d.entrada || 0))))}${schedTot ? line('Parcelas a vencer (incluídas no A pagar)', money(schedTot)) : ''}<div class="row between" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)"><b>A pagar</b><b class="num" style="color:${sp.leftUs > 0 ? '#B42318' : 'var(--ok)'}">${money(sp.leftUs)}</b></div>`;
+    m.querySelector('#w-pays').innerHTML = pays.length ? pays.slice().sort((a, b) => (a.date || '').localeCompare(b.date || '')).map(x => { const st = pState(x); return `<div class="w-pay" data-pid="${x.id}">
+      <div class="pay-row"><span>${x.date ? dateBR(x.date) : '—'}</span><span>${x.by === 'presente' ? esc(gv) : 'Nós'}</span><b class="num" style="color:${P_COLOR[st]}">${money(x.amount)}</b><span>${x.inst ? `${x.inst.k}/${x.inst.n}` : 'À vista'}</span><button type="button" class="icon-btn" data-rm="${x.id}" aria-label="Remover">${ic('x', 16)}</button></div>
+      <div class="row between small muted wrap" style="gap:8px"><span><span style="color:${P_COLOR[st]};font-weight:600">${P_LABEL[st]}</span>${x.note ? ` · ${esc(x.note)}` : ''}${methodText(x) ? ` · ${esc(methodText(x))}` : ''}${x.purchase && x.purchase !== x.date ? ` · compra em ${dateBR(x.purchase)}` : ''}${x.status === 'apagar' ? ` · <a href="#" data-paynow="${x.id}">marcar como pago</a>` : ''}</span>${receiptsHTML(x.receipts || [], { p: 'casa' }).replace('class="rc-list"', 'class="rc-list sm"')}</div></div>`; }).join('') : '<div class="small muted" style="padding:6px 0">Nenhum pagamento lançado.</div>';
+    const line = (l, v, c) => `<div class="row between small"><span>${l}</span><span class="num" ${c ? `style="color:${c}"` : ''}>${v}</span></div>`;
+    const fut = sp.schedUs + sp.schedGift, due = sp.dueUs + sp.dueGift;
+    m.querySelector('#w-sum').innerHTML = `${line('Contratado', money(total))}${payer === 'presente' ? `${line(`${ic('gift', 12)} Presente de ${esc(gv)}`, money(sp.gift))}${line('Nossa parte', money(sp.ours))}` : ''}
+      ${line('Pago', money(sp.paidUs + sp.paidGift), P_COLOR.pago)}${due ? line('A pagar (data já chegou)', money(due), P_COLOR.devido) : ''}${fut ? line('A vencer', money(fut), P_COLOR.futuro) : ''}
+      <div class="row between" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)"><b>Falta nós pagarmos</b><b class="num" style="color:${sp.leftUs > 0 ? P_COLOR.devido : 'var(--ok)'}">${money(sp.leftUs)}</b></div>
+      ${payer === 'presente' ? `<div class="row between"><b>Falta ${esc(gv)} pagar</b><b class="num" style="color:${sp.leftGift > 0 ? P_COLOR.devido : 'var(--ok)'}">${money(sp.leftGift)}</b></div>` : ''}`;
     m.querySelectorAll('.w-pay').forEach(row => { const x = pays.find(y => y.id === row.dataset.pid); x.receipts = x.receipts || []; bindReceipts(row, 'casa', x.receipts, draw); });
     const nr = m.querySelector('.w-newrc'); nr.innerHTML = receiptsHTML(newRc, { p: 'casa' }).replace('class="rc-list"', 'class="rc-list sm"'); bindReceipts(nr, 'casa', newRc, draw);
+    m.querySelectorAll('[data-paynow]').forEach(a => a.addEventListener('click', ev => { ev.preventDefault(); const x = pays.find(y => y.id === a.dataset.paynow); delete x.status; x.method = x.method || 'pix'; if (x.date > todayISO()) x.date = todayISO(); toast('Marcado como pago'); draw(); }));
     m.querySelectorAll('[data-rm]').forEach(b => b.addEventListener('click', () => {
       const x = pays.find(y => y.id === b.dataset.rm);
       pays = x?.inst ? pays.filter(y => y.inst?.group !== x.inst.group) : pays.filter(y => y.id !== b.dataset.rm);
@@ -468,13 +492,12 @@ function openWedding(id) {
     }));
   };
   m.querySelectorAll('#w-payer button').forEach(b => b.addEventListener('click', () => { payer = b.dataset.v; drawPayForm(); draw(); }));
-  m.querySelectorAll('#w-gall button').forEach(b => b.addEventListener('click', () => { giftAll = b.dataset.v === '1'; if (!giftAll && !parseMoney(val(m, '#w-gamt'))) { const t = parseMoney(val(m, '#w-total')), e = parseMoney(val(m, '#w-ent')); if (t > e) m.querySelector('#w-gamt').value = round2(t - e).toLocaleString('pt-BR', { minimumFractionDigits: 2 }); } draw(); }));
-  ['#w-total', '#w-ent', '#w-gamt', '#w-giver'].forEach(s => m.querySelector(s).addEventListener('input', draw));
-  m.querySelector('#w-entby').addEventListener('change', draw);
+  m.querySelectorAll('#w-gall button').forEach(b => b.addEventListener('click', () => { giftAll = b.dataset.v === '1'; if (!giftAll && !parseMoney(val(m, '#w-gamt'))) { const t = parseMoney(val(m, '#w-total')), pd = weddingSplit(draft()).paidUs; if (t > pd) m.querySelector('#w-gamt').value = round2(t - pd).toLocaleString('pt-BR', { minimumFractionDigits: 2 }); } draw(); }));
+  ['#w-total', '#w-gamt', '#w-giver'].forEach(s => m.querySelector(s).addEventListener('input', draw));
   m.querySelector('#w-padd').addEventListener('click', () => {
     const list = readPayForm(m, 'wq', { receipts: [...newRc] }); if (!list) return;
     pays.push(...list); newRc = [];
-    toast(list.length > 1 ? `${list.length} parcelas lançadas` : 'Pagamento adicionado');
+    toast(list.length > 1 ? `${list.length} parcelas lançadas` : (list[0].status === 'apagar' ? 'Valor a pagar lançado' : 'Pagamento adicionado'));
     drawPayForm(); draw();
   });
   drawPayForm(); draw();
@@ -484,7 +507,7 @@ function openWedding(id) {
     if (!supplier && !what) return toast('Informe o fornecedor');
     const d = draft();
     if (payer === 'presente' && !giftAll && d.giftAmount > d.total) return toast('O presente não pode ser maior que o contratado');
-    put('casa', 'wedding', { ...d, supplier, what, payments: pays.map(x => (payer === 'presente' ? x : { ...x, by: 'casal' })), paid: round2(d.entrada + pays.reduce((a, x) => a + x.amount, 0)), deadline: val(m, '#w-date'), notes: val(m, '#w-notes').trim() });
+    put('casa', 'wedding', { ...d, supplier, what, payments: pays.map(x => (payer === 'presente' ? x : { ...x, by: 'casal' })), paid: round2(pays.filter(isDue).reduce((a, x) => a + x.amount, 0)), notes: val(m, '#w-notes').trim() });
     closeModal(); render();
   });
 }
@@ -499,11 +522,14 @@ function openWeddingQuick() {
   m.querySelector('#wq0-ok').addEventListener('click', () => { const id = val(m, '#wq0'); id ? openWeddingPay(id) : openWedding(); });
 }
 function openWeddingPay(id) {
+  migrateWedding();
   const w = getItem('casa', 'wedding', id), sp = weddingSplit(w), gift = isGift(w);
+  const pend = (w.payments || []).filter(x => x.status === 'apagar').sort((a, b) => (a.date || '').localeCompare(b.date || ''));
   const due = x => Math.max(round2(x === 'presente' ? sp.leftGift - sp.schedGift : sp.leftUs - sp.schedUs), 0);
   const rcs = [];
   const m = openModal(`${modalHead(`Pagar · ${esc(wName(w))}`)}<div class="modal-body stack">
-    ${payFormHTML('wp', { amount: due(sp.leftUs - sp.schedUs > 0 || !gift ? 'casal' : 'presente'), gift, giver: w.giver })}
+    ${pend.length ? `<div><div class="small muted" style="font-weight:600;margin-bottom:6px">Valores a pagar já lançados</div>${pend.map(x => `<div class="row between" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${x.date ? dateBR(x.date) : '—'} · <b class="num" style="color:${P_COLOR[pState(x)]}">${money(x.amount)}</b></span><button class="btn sm" data-paypend="${x.id}">Pagar este</button></div>`).join('')}</div><div class="small muted" style="font-weight:600">Ou lance outro pagamento</div>` : ''}
+    ${payFormHTML('wp', { amount: pend.length ? '' : due(sp.leftUs - sp.schedUs > 0 || !gift ? 'casal' : 'presente'), gift, giver: w.giver, allowPending: false })}
     <div><div class="small muted" style="font-weight:600;margin-bottom:6px">Comprovante</div><div class="wp-rc"></div></div>
     <p class="small muted">Falta pagar: nós ${money(sp.leftUs)}${gift ? ` · ${esc(giverName(w))} ${money(sp.leftGift)}` : ''}. No cartão, as parcelas são lançadas com o vencimento de cada fatura. Fica só na aba Casamento e não mexe no saldo da casa.</p></div>
     <div class="modal-foot"><button class="btn line" data-act="close">Cancelar</button><button class="btn" id="wp-ok">Registrar pagamento</button></div>`, { sm: true });
@@ -512,10 +538,14 @@ function openWeddingPay(id) {
   m.querySelector('#wp-by')?.addEventListener('change', e => { m.querySelector('#wp-v').value = due(e.target.value).toLocaleString('pt-BR', { minimumFractionDigits: 2 }); });
   const drawRc = () => { const b = m.querySelector('.wp-rc'); b.innerHTML = receiptsHTML(rcs, { p: 'casa' }); bindReceipts(b, 'casa', rcs, drawRc); };
   drawRc();
+  const save = payments => put('casa', 'wedding', { ...w, v2: true, payments, paid: round2(payments.filter(isDue).reduce((a, x) => a + x.amount, 0)) });
+  m.querySelectorAll('[data-paypend]').forEach(b => b.addEventListener('click', () => {
+    const payments = (w.payments || []).map(x => (x.id === b.dataset.paypend ? { ...x, status: undefined, method: x.method || 'pix', date: x.date && x.date < todayISO() ? x.date : todayISO(), receipts: [...(x.receipts || []), ...rcs] } : x));
+    save(payments); closeModal(); toast('Pagamento registrado'); render();
+  }));
   m.querySelector('#wp-ok').addEventListener('click', () => {
     const list = readPayForm(m, 'wp', { receipts: [...rcs] }); if (!list) return;
-    const payments = [...(w.payments || []), ...list];
-    put('casa', 'wedding', { ...w, entrada: wEntrada(w), payments, paid: round2(wEntrada(w) + payments.reduce((a, x) => a + x.amount, 0)) });
+    save([...(w.payments || []), ...list]);
     closeModal(); toast(list.length > 1 ? `${list.length} parcelas lançadas` : 'Pagamento registrado'); render();
   });
 }

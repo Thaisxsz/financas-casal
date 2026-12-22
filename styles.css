@@ -403,3 +403,10 @@ h3 { font-size: .95rem; }
 /* letras um pouco menores */
 html { font-size: 14.5px; }
 body { letter-spacing: .015em; }
+.fab-scrim { position: fixed; inset: 0; z-index: 40; background: rgba(30, 34, 45, .28); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); animation: fadeIn .15s ease; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.fab, .bottom-nav { z-index: 42; }
+.fab-menu { z-index: 43; }
+.pay-box { background: #F2F4F7; box-shadow: none; padding: 14px; }
+.pay-box .pay-row.head { border-bottom-color: #E4E7EC; }
+.pay-box .w-pay { border-bottom-color: #E4E7EC; }
