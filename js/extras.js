@@ -354,7 +354,7 @@ VIEWS.casamento = () => {
   const leftUs = sum(sps, x => x.leftUs), leftGift = sum(sps, x => x.leftGift), sched = sum(sps, x => x.schedUs + x.schedGift);
   const RED = '#B42318', ofTotal = v => (total ? pct(v / total * 100) + ' do valor total' : '—');
   const stat = (icon, top, who, v, color, sub) => `<div class="card stat"><div class="label"><span class="dot-ic">${ic(icon)}</span><span class="wl"><b>${top}</b><span>${who}</span></span></div><div class="val num" style="color:${color}">${money(v)}</div><div class="sub">${sub}</div></div>`;
-  return `<div class="card hero"><div class="label">${ic('rings')} Total do casamento</div><div class="big num">${money(total)}</div><div class="small" style="opacity:.92;margin-top:10px">Parte dos noivos ${money(oursTot)}${giftTot ? ` · ${ic('gift', 14)} presentes ${money(giftTot)}` : ''}${sched ? ` · ${money(sched)} a vencer` : ''}</div></div>
+  return `<div class="card hero"><div class="label">${ic('rings')} Total do casamento</div><div class="big num">${money(total)}</div><div style="margin-top:8px;font-weight:600">${total ? pct((paidUs + paidGift) / total * 100) : '0%'} já pago <span style="opacity:.85;font-weight:400">· ${money(paidUs + paidGift)} somando o casal e os presentes</span></div><div class="hero-bar"><i style="width:${total ? Math.min((paidUs + paidGift) / total * 100, 100) : 0}%"></i></div><div class="small" style="opacity:.92;margin-top:8px">Parte dos noivos ${money(oursTot)}${giftTot ? ` · ${ic('gift', 14)} presentes ${money(giftTot)}` : ''}${sched ? ` · ${money(sched)} a vencer` : ''}</div></div>
   <div class="grid g2 section wed-stats">
     ${stat('check', 'Pago', 'noivos', paidUs, 'var(--ok)', ofTotal(paidUs))}
     ${stat('gift', 'Pago', 'presentes', paidGift, 'var(--ok)', ofTotal(paidGift))}
@@ -362,12 +362,10 @@ VIEWS.casamento = () => {
     ${stat('gift', 'A pagar', 'presentes', leftGift, RED, ofTotal(leftGift))}
   </div>
   <div class="card section"><div class="card-title"><h3>Fornecedores</h3><div class="row wrap"><button class="btn sm line" data-act="wed-import">${ic('upload')} Importar planilha</button><button class="btn sm" data-act="wed-edit">+ Adicionar fornecedor</button></div></div>
-    ${items.length ? `<div class="wed-row head"><span>Fornecedor</span><span>Descrição</span><span>Contratado</span><span>Já pago</span><span>A pagar</span><span>Próximo vencimento</span><span>Status</span></div>
-    ${items.map(w => { const st = weddingStatus(w), sp = st.sp, nd = nextDue(w); return `<div class="wed-row" data-act="wed-edit" data-id="${w.id}">
-      <b class="ellipsis">${esc(wName(w))}</b><span class="w-sup ellipsis">${esc(w.supplier ? (w.what || '—') : '—')}</span><span class="w-tot num">${money(w.total)}${sp.gift ? `<div class="small muted">${ic('gift', 12)} presente ${money(sp.gift)}</div>` : ''}</span><span class="w-paid num" style="color:var(--ok)">${money(st.paid)}${sp.paidGift ? `<div class="small muted">nós ${money(sp.paidUs)} · presente ${money(sp.paidGift)}</div>` : ''}</span>
-      <span class="num"><b style="color:${sp.leftUs > 0 ? '#A3245E' : 'var(--ok)'}">${money(sp.leftUs)}</b>${sp.leftGift ? `<div class="small" style="color:#A3245E">+ ${money(sp.leftGift)} do presente</div>` : ''}</span>
-      <span class="w-date">${nd ? `<span style="color:${P_COLOR[pState(nd)]}">${dateBR(nd.date)}</span><div class="small muted num">${money(nd.amount)}</div>` : '—'}</span>
-      <span class="w-st"><span class="pill ${st.cls}">${st.giftLbl && st.k !== 'pago' ? ic('gift', 13) + ' ' : ''}${esc(st.label)}</span>${sp.leftUs > 0.01 || sp.leftGift > 0.01 ? `<button class="btn sm" data-act="wed-pay" data-id="${w.id}">Pagar</button>` : '<span></span>'}</span></div>`; }).join('')}`
+    ${items.length ? `<div class="wed-row v3 head"><span>Fornecedor</span><span>Descrição</span><span>Total</span><span>Já pago</span><span></span></div>
+    ${items.map(w => { const st = weddingStatus(w), sp = st.sp; return `<div class="wed-row v3" data-act="wed-edit" data-id="${w.id}">
+      <b class="ellipsis">${esc(wName(w))}${isGift(w) ? ` <span style="color:#98A2B3">${ic('gift', 13)}</span>` : ''}</b><span class="w-sup ellipsis">${esc(w.supplier ? (w.what || '—') : '—')}</span><span class="w-tot num">${money(w.total)}</span><span class="w-paid num" style="color:var(--ok)">${money(st.paid)}</span>
+      <span class="w-st">${sp.leftUs > 0.01 || sp.leftGift > 0.01 ? `<button class="btn sm" data-act="wed-pay" data-id="${w.id}">Pagar</button>` : `<span class="pill ok">Pago</span>`}</span></div>`; }).join('')}`
     : `<div class="empty"><div class="e-ic">${ic('rings')}</div>Adicione os fornecedores do casamento um a um ou importe a planilha de vocês.<br><span class="small">Os valores daqui não entram no saldo nem nas despesas do mês da tela inicial.</span></div>`}
   </div>`;
 };
@@ -387,11 +385,12 @@ function payFormHTML(k, { amount = '', gift = false, giver = '', allowPending = 
     <div class="full ${k}-card fields" style="display:none">
       <label class="field"><span>Cartão</span><select class="input" id="${k}-c">${cards.map(c => `<option value="${c.id}" data-close="${c.closingDay}" data-due="${c.dueDay}">${esc(c.name)}</option>`).join('')}<option value="outro" data-close="" data-due="">Outro cartão</option></select></label>
       <label class="field"><span>Parcelas</span><input class="input" type="number" min="1" max="24" id="${k}-n" value="1"></label>
-      <label class="field"><span>Dia que a fatura fecha</span><input class="input" type="number" min="1" max="31" id="${k}-close" placeholder="Ex.: 25"></label>
-      <label class="field"><span>Dia do vencimento</span><input class="input" type="number" min="1" max="31" id="${k}-due" placeholder="Ex.: 5"></label>
+      <label class="field"><span>Dia do vencimento da fatura</span><input class="input" type="number" min="1" max="31" id="${k}-due" placeholder="Ex.: 5"></label>
+      <label class="field"><span>1ª parcela vence em</span><input class="input" type="date" id="${k}-first"></label>
       <label class="field full ${k}-cname" style="display:none"><span>Nome do cartão</span><input class="input" id="${k}-cname" placeholder="Ex.: Nubank da Thaís"></label>
       <div class="full small muted" id="${k}-prev"></div></div></div>`;
 }
+const addDays = (iso, n) => { const d = new Date(iso + 'T12:00:00'); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 const payStatus = (m, k) => m.querySelector(`#${k}-st button.active`)?.dataset.v || 'pago';
 function bindPayForm(m, k) {
   const card = () => {
@@ -407,13 +406,25 @@ function bindPayForm(m, k) {
   const prev = () => {
     const { isCard } = card(); if (!isCard) return;
     const r = readPayForm(m, k, { preview: true });
-    m.querySelector(`#${k}-prev`).textContent = r && r.length ? `${r.length > 1 ? `${r.length}x de ${money(r[0].amount)}` : 'À vista'} · 1ª parcela vence em ${dateBR(r[0].date)}${r.length > 1 ? `, última em ${dateBR(r[r.length - 1].date)}` : ''}` : 'Informe o valor e os dias de fechamento e vencimento do cartão.';
+    m.querySelector(`#${k}-prev`).textContent = r && r.length ? `${r.length > 1 ? `${r.length}x de ${money(r[0].amount)}` : 'À vista'} · 1ª parcela vence em ${dateBR(r[0].date)}${r.length > 1 ? `, última em ${dateBR(r[r.length - 1].date)}` : ''}` : 'Informe o valor, o dia do vencimento e a data da 1ª parcela.';
   };
-  const fillDays = () => { const { opt } = card(); if (opt && opt.value !== 'outro') { m.querySelector(`#${k}-close`).value = opt.dataset.close; m.querySelector(`#${k}-due`).value = opt.dataset.due; } prev(); };
+  let firstManual = false;
+  const autoFirst = () => {
+    if (firstManual) return;
+    const dueDay = Number(val(m, `#${k}-due`)), date = val(m, `#${k}-d`) || todayISO(), sel = val(m, `#${k}-c`), cc = sel !== 'outro' ? cardById(sel) : null;
+    if (!(dueDay >= 1 && dueDay <= 31)) return;
+    let ym;
+    if (cc && Number(cc.dueDay) === dueDay && cc.closingDay) ym = invoiceMonthFor(cc, date);
+    else { ym = date.slice(0, 7); while (dueDateOf({ dueDay }, ym) < addDays(date, 8)) ym = addMonths(ym, 1); }
+    m.querySelector(`#${k}-first`).value = dueDateOf({ dueDay }, ym);
+  };
+  const fillDays = () => { const { opt } = card(); if (opt && opt.value !== 'outro') m.querySelector(`#${k}-due`).value = opt.dataset.due; autoFirst(); prev(); };
+  m.querySelector(`#${k}-first`).addEventListener('input', () => { firstManual = true; prev(); });
+  [`#${k}-d`, `#${k}-due`].forEach(sl => m.querySelector(sl).addEventListener('input', () => { autoFirst(); }));
   m.querySelectorAll(`#${k}-st button`).forEach(b => b.addEventListener('click', () => { m.querySelectorAll(`#${k}-st button`).forEach(x => x.classList.toggle('active', x === b)); fillDays(); }));
   m.querySelector(`#${k}-m`).addEventListener('change', fillDays);
   m.querySelector(`#${k}-c`).addEventListener('change', fillDays);
-  [`#${k}-v`, `#${k}-d`, `#${k}-n`, `#${k}-close`, `#${k}-due`].forEach(s => m.querySelector(s).addEventListener('input', prev));
+  [`#${k}-v`, `#${k}-d`, `#${k}-n`, `#${k}-due`].forEach(s => m.querySelector(s).addEventListener('input', prev));
   fillDays();
 }
 /* devolve os pagamentos (1 ou várias parcelas com o vencimento de cada fatura) */
@@ -423,12 +434,12 @@ function readPayForm(m, k, { preview = false, receipts = [] } = {}) {
   if (payStatus(m, k) === 'apagar') return [{ id: uid(), date, amount, by, method: '', status: 'apagar', receipts }];
   const method = val(m, `#${k}-m`);
   if (method !== 'cartao') return [{ id: uid(), date, amount, by, method, receipts }];
-  const closingDay = Number(val(m, `#${k}-close`)), dueDay = Number(val(m, `#${k}-due`));
-  if (!(closingDay >= 1 && closingDay <= 31 && dueDay >= 1 && dueDay <= 31)) { if (!preview) toast('Informe quando o cartão fecha e vence'); return null; }
+  const dueDay = Number(val(m, `#${k}-due`)), firstDate = val(m, `#${k}-first`);
+  if (!(dueDay >= 1 && dueDay <= 31) || !firstDate) { if (!preview) toast('Informe o dia do vencimento e a data da 1ª parcela'); return null; }
   const sel = val(m, `#${k}-c`), cardName = sel === 'outro' ? (val(m, `#${k}-cname`).trim() || 'Cartão de crédito') : (cardById(sel)?.name || 'Cartão');
-  const n = Math.max(1, Math.min(24, Number(val(m, `#${k}-n`)) || 1)), per = round2(amount / n), group = uid(), cc = { closingDay, dueDay };
-  const first = invoiceMonthFor(cc, date);
-  return Array.from({ length: n }, (_, i) => ({ id: uid(), date: dueDateOf(cc, addMonths(first, i)), purchase: date, amount: i < n - 1 ? per : round2(amount - per * (n - 1)), by, method, cardName, inst: n > 1 ? { k: i + 1, n, group } : null, receipts: i === 0 ? receipts : [] }));
+  const n = Math.max(1, Math.min(24, Number(val(m, `#${k}-n`)) || 1)), per = round2(amount / n), group = uid(), cc = { dueDay };
+  const first = firstDate.slice(0, 7);
+  return Array.from({ length: n }, (_, i) => ({ id: uid(), date: i === 0 ? firstDate : dueDateOf(cc, addMonths(first, i)), purchase: date, amount: i < n - 1 ? per : round2(amount - per * (n - 1)), by, method, cardName, inst: n > 1 ? { k: i + 1, n, group } : null, receipts: i === 0 ? receipts : [] }));
 }
 function openWedding(id) {
   if (id) migrateWedding();
@@ -446,7 +457,7 @@ function openWedding(id) {
       <div class="field full"><span>Quanto do valor é presente</span><div class="seg" id="w-gall"><button type="button" data-v="1">Tudo</button><button type="button" data-v="0">Uma parte</button></div></div>
       <label class="field" id="w-gamt-f"><span>Valor do presente</span>${moneyField('w-gamt', w.giftAmount != null ? w.giftAmount : '')}</label>
       <div class="field" id="w-gours" style="align-self:end"></div></div></div>
-    <label class="field full"><span>Observações</span><input class="input" id="w-notes" value="${esc(w.notes || '')}" placeholder="Opcional"></label></div>
+    </div>
     <div class="card pay-box">
       <div class="small" style="font-weight:700;margin-bottom:8px">Novo pagamento</div>
       <div id="w-pf"></div>
@@ -479,7 +490,9 @@ function openWedding(id) {
     const fut = sp.schedUs + sp.schedGift, due = sp.dueUs + sp.dueGift;
     m.querySelector('#w-sum').innerHTML = `${line('Contratado', money(total))}${payer === 'presente' ? `${line(`${ic('gift', 12)} Presente de ${esc(gv)}`, money(sp.gift))}${line('Nossa parte', money(sp.ours))}` : ''}
       ${line('Pago', money(sp.paidUs + sp.paidGift), P_COLOR.pago)}${due ? line('A pagar (data já chegou)', money(due), P_COLOR.devido) : ''}${fut ? line('A vencer', money(fut), P_COLOR.futuro) : ''}
-      <div class="row between" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)"><b>Falta nós pagarmos</b><b class="num" style="color:${sp.leftUs > 0 ? P_COLOR.devido : 'var(--ok)'}">${money(sp.leftUs)}</b></div>
+      <div class="row between" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--line)"><b>Falta do valor total</b><b class="num" style="color:${total - sp.paidUs - sp.paidGift > 0.01 ? P_COLOR.devido : 'var(--ok)'}">${money(Math.max(round2(total - sp.paidUs - sp.paidGift), 0))}</b></div>
+      ${payer === 'presente' ? `<div class="small muted" style="margin:2px 0 6px">Nós pagamos ${money(sp.paidUs)} · ${esc(gv)} pagou ${money(sp.paidGift)}</div>` : ''}
+      <div class="row between"><b>Falta nós pagarmos</b><b class="num" style="color:${sp.leftUs > 0 ? P_COLOR.devido : 'var(--ok)'}">${money(sp.leftUs)}</b></div>
       ${payer === 'presente' ? `<div class="row between"><b>Falta ${esc(gv)} pagar</b><b class="num" style="color:${sp.leftGift > 0 ? P_COLOR.devido : 'var(--ok)'}">${money(sp.leftGift)}</b></div>` : ''}`;
     m.querySelectorAll('.w-pay').forEach(row => { const x = pays.find(y => y.id === row.dataset.pid); x.receipts = x.receipts || []; bindReceipts(row, 'casa', x.receipts, draw); });
     const nr = m.querySelector('.w-newrc'); nr.innerHTML = receiptsHTML(newRc, { p: 'casa' }).replace('class="rc-list"', 'class="rc-list sm"'); bindReceipts(nr, 'casa', newRc, draw);
@@ -507,7 +520,7 @@ function openWedding(id) {
     if (!supplier && !what) return toast('Informe o fornecedor');
     const d = draft();
     if (payer === 'presente' && !giftAll && d.giftAmount > d.total) return toast('O presente não pode ser maior que o contratado');
-    put('casa', 'wedding', { ...d, supplier, what, payments: pays.map(x => (payer === 'presente' ? x : { ...x, by: 'casal' })), paid: round2(pays.filter(isDue).reduce((a, x) => a + x.amount, 0)), notes: val(m, '#w-notes').trim() });
+    put('casa', 'wedding', { ...d, supplier, what, payments: pays.map(x => (payer === 'presente' ? x : { ...x, by: 'casal' })), paid: round2(pays.filter(isDue).reduce((a, x) => a + x.amount, 0)) });
     closeModal(); render();
   });
 }

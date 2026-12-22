@@ -410,3 +410,8 @@ body { letter-spacing: .015em; }
 .pay-box { background: #F2F4F7; box-shadow: none; padding: 14px; }
 .pay-box .pay-row.head { border-bottom-color: #E4E7EC; }
 .pay-box .w-pay { border-bottom-color: #E4E7EC; }
+.wed-row.v3 { grid-template-columns: 1.4fr 1.2fr 1fr 1fr 110px; }
+.wed-row.v3 .w-st { display: flex; justify-content: flex-end; }
+.hero-bar { height: 6px; border-radius: 4px; background: rgba(255,255,255,.35); margin-top: 8px; overflow: hidden; }
+.hero-bar i { display: block; height: 100%; background: #fff; border-radius: 4px; }
+@media (max-width: 900px) { .wed-row.v3 { grid-template-columns: 1fr auto; } .wed-row.v3 > .w-st { grid-column: 1 / -1; } }
