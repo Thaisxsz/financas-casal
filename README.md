@@ -17,3 +17,4 @@ Site estático (HTML, CSS e JavaScript puros, sem build). Os dados ficam no apar
 1. No Supabase, abra **SQL Editor**, cole o conteúdo de `supabase/schema.sql` e clique em **Run**.
 2. Preencha `config.js` com a Project URL e a chave `anon public`.
 3. Abra o app, vá em **Perfil e ajustes → Criar a nossa casa online** e envie o link de convite para o outro celular.
+4. Para os comprovantes (fotos e PDFs) aparecerem nos dois celulares, rode também `supabase/comprovantes.sql` no SQL Editor (já incluído no `schema.sql` para instalações novas).
