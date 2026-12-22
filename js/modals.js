@@ -21,13 +21,14 @@ const defaultPayment = p => (p === 'casa' ? 'card_casa' : `card_${p}`);
 
 function openTxForm(opts = {}) {
   const p = UI.profile;
-  F = { editId: null, editP: null, type: opts.type || 'despesa', profile: p, amount: '', payment: defaultPayment(p), category: null, store: '', storeOther: '', desc: '', date: todayISO(), parcelado: false, n: 2, sub: 'Supermercado', proportional: opts.proportional !== false, fromVoice: false, listening: false, source: opts.source || null };
+  F = { editId: null, editP: null, type: opts.type || 'despesa', profile: p, amount: '', payment: defaultPayment(p), category: null, store: '', storeOther: '', desc: '', date: todayISO(), parcelado: false, n: 1, split: { on: false, list: [] }, sub: 'Supermercado', proportional: opts.proportional !== false, fromVoice: false, listening: false, source: opts.source || null };
   if (opts.category) F.category = opts.category;
   if (opts.desc) F.desc = opts.desc;
   F.receipts = [];
   if (opts.edit) {
     const t = opts.edit;
     F.receipts = [...(t.receipts || [])];
+    F.split = { on: !!t.split?.length, list: (t.split || []).map(s => ({ ...s })) };
     Object.assign(F, { editId: t.id, editP: opts.p, type: t.link ? 'transferencia' : t.type, profile: opts.p, amount: String(t.amount).replace('.', ','), payment: t.payment || '', category: t.category, desc: t.desc || '', date: t.date, sub: t.sub || 'Supermercado', proportional: t.proportional !== false, inst: t.inst, link: t.link, source: t.source || null });
     if (t.store && !findStore(t.store)) { F.store = 'outra'; F.storeOther = t.store; } else F.store = t.store || '';
   }
@@ -55,20 +56,21 @@ function drawTxForm() {
       ${f.store === 'outra' ? `<input class="input" id="f-store-other" style="margin-top:8px" placeholder="Nome da loja" value="${esc(f.storeOther)}">` : ''}</div>` : ''}
     ${kind === 'despesa' || kind === 'transferencia' ? `<label class="field"><span>Cartão / forma de pagamento</span><select class="input" id="f-pay">${paymentOptions(f.profile).filter(o => kind !== 'transferencia' || !o.owner).map(o => `<option value="${o.id}" ${f.payment === o.id ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>` : ''}
     <div class="fields"><label class="field"><span>Descrição</span><input class="input" id="f-desc" value="${esc(f.desc)}" placeholder="Opcional"></label>
-      <label class="field"><span>Data${f.parcelado ? ' da compra' : ''}</span><input class="input" type="date" id="f-date" value="${f.date}"></label></div>
+      <label class="field"><span>Data${f.n > 1 ? ' da compra' : ''}</span><input class="input" type="date" id="f-date" value="${f.date}"></label></div>
     <div><div class="small muted" style="font-weight:600;margin-bottom:6px">Comprovante de pagamento</div>${receiptsHTML(f.receipts, { p: f.profile })}</div>
     ${kind === 'receita' && f.profile !== 'casa' ? `<label class="row between card soft" style="padding:14px"><span><b>Entra na conta proporcional?</b><div class="small muted">Desligue para deixar este ganho 100% no seu pessoal.</div></span><span class="switch"><input type="checkbox" id="f-prop" ${f.proportional ? 'checked' : ''}><i></i></span></label>` : ''}
-    ${kind === 'despesa' && !editing ? `<label class="row between card soft" style="padding:14px"><span><b>Compra parcelada?</b><div class="small muted">Cria as parcelas nos próximos meses, respeitando o fechamento do cartão.</div></span><span class="switch"><input type="checkbox" id="f-parc" ${f.parcelado ? 'checked' : ''}><i></i></span></label>
-      ${f.parcelado ? `<div class="fields"><label class="field"><span>Número de parcelas</span><input class="input" type="number" min="2" max="48" id="f-n" value="${f.n}"></label><div class="field"><span class="small muted" style="font-weight:600">Valor de cada parcela</span><div class="input num" id="f-per" style="background:#fff">${money(parseMoney(f.amount) / (f.n || 1))}</div></div></div><div class="small muted" id="f-inv"></div>` : ''}` : ''}
+    ${kind === 'despesa' && !editing && cardById(f.payment) ? `<div class="card soft stack" style="padding:14px"><div class="fields"><label class="field"><span>Em quantas vezes?</span><select class="input" id="f-n">${Array.from({ length: 24 }, (_, i) => i + 1).map(i => `<option value="${i}" ${Number(f.n) === i ? 'selected' : ''}>${i}x${i === 1 ? ' (à vista)' : ''}</option>`).join('')}</select></label><div class="field"><span class="small muted" style="font-weight:600">Valor de cada parcela</span><div class="input num" id="f-per" style="background:#fff">${money(parseMoney(f.amount) / (f.n || 1))}</div></div></div><div class="small muted" id="f-inv"></div></div>` : ''}
+    ${kind === 'despesa' ? splitEditorHTML('f', f.split, editing) : ''}
   </div>
   <div class="modal-foot">${editing ? '<button class="btn danger" data-act="f-delete" style="margin-right:auto">Excluir</button>' : ''}<button class="btn line" data-act="close">Cancelar</button><button class="btn" data-act="f-save">Salvar</button></div>`;
   const m = $('#modal-root .modal') ? (() => { const mm = $('#modal-root .modal'); const st = mm.scrollTop; mm.innerHTML = html; mm.scrollTop = st; return mm; })() : openModal(html);
   // campos de texto atualizam o estado sem redesenhar
   const bind = (id, k, fn) => m.querySelector(id)?.addEventListener('input', e => { F[k] = e.target.value; fn && fn(); });
-  bind('#f-amount', 'amount', updateInstHint); bind('#f-desc', 'desc'); bind('#f-store-other', 'storeOther');
+  bind('#f-amount', 'amount', () => { updateInstHint(); const r = $('#f-left'); if (r) r.textContent = splitLeftText(F.split, parseMoney(F.amount)); }); bind('#f-desc', 'desc'); bind('#f-store-other', 'storeOther');
   m.querySelector('#f-date')?.addEventListener('change', e => { F.date = e.target.value; updateInstHint(); });
-  m.querySelector('#f-pay')?.addEventListener('change', e => { F.payment = e.target.value; updateInstHint(); });
-  m.querySelector('#f-n')?.addEventListener('input', e => { F.n = Math.max(2, Number(e.target.value) || 2); updateInstHint(); });
+  m.querySelector('#f-pay')?.addEventListener('change', e => { const was = !!cardById(F.payment); F.payment = e.target.value; if (was !== !!cardById(F.payment)) { if (!cardById(F.payment)) F.n = 1; drawTxForm(); } else updateInstHint(); });
+  m.querySelector('#f-n')?.addEventListener('change', e => { F.n = Math.max(1, Number(e.target.value) || 1); updateInstHint(); });
+  bindSplitEditor(m, 'f', F.split, () => parseMoney(F.amount), drawTxForm);
   m.querySelector('#f-prop')?.addEventListener('change', e => { F.proportional = e.target.checked; });
   m.querySelector('#f-parc')?.addEventListener('change', e => { F.parcelado = e.target.checked; drawTxForm(); });
   m.querySelector('#voice-text')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); applyVoice(e.target.value); } });
@@ -79,7 +81,8 @@ function updateInstHint() {
   const per = $('#f-per'); if (per) per.textContent = money(parseMoney(F.amount) / (F.n || 1));
   const inv = $('#f-inv'); if (!inv) return;
   const card = cardById(F.payment);
-  if (card && F.date) { const first = invoiceMonthFor(card, F.date); inv.textContent = `1ª parcela na fatura de ${monthLabel(first)}, última em ${monthLabel(addMonths(first, F.n - 1))}.`; }
+  if (card && F.date && F.n <= 1) inv.textContent = `Entra na fatura de ${monthLabel(invoiceMonthFor(card, F.date))}.`;
+  else if (card && F.date) { const first = invoiceMonthFor(card, F.date); inv.textContent = `1ª parcela na fatura de ${monthLabel(first)}, última em ${monthLabel(addMonths(first, F.n - 1))}.`; }
   else inv.textContent = 'As parcelas serão lançadas mês a mês a partir da data da compra.';
 }
 
@@ -91,6 +94,7 @@ function saveTx() {
   if (f.editId) {
     const p = f.editP, t = { ...getItem(p, 'tx', f.editId) };
     Object.assign(t, { amount, desc: f.desc.trim(), date: f.date, receipts: [...f.receipts] });
+    if (t.type === 'despesa' && !t.link) { const sp = cleanSplit(f.split, t.split); if (sp) t.split = sp; else delete t.split; }
     if (t.link) {
       put(p, 'tx', t);
       const other = p === 'casa' ? t.from : 'casa';
@@ -111,8 +115,8 @@ function saveTx() {
     createTransfer(UI.profile, amount, f.date, f.payment || 'pix', f.desc.trim());
     closeModal(); toast('Transferência registrada nos dois perfis'); render(); return;
   }
-  const base = { type: f.type, amount, date: f.date, category: f.category, desc: f.desc.trim(), store: f.type === 'despesa' ? store : '', payment: f.type === 'despesa' ? f.payment : '', sub: f.category === 'alimentacao' ? f.sub : undefined, proportional: f.type === 'receita' && f.profile !== 'casa' ? f.proportional : undefined, source: f.type === 'receita' && f.profile !== 'casa' && f.source ? f.source : undefined, by: UI.profile, receipts: f.receipts.length ? [...f.receipts] : undefined };
-  const n = f.type === 'despesa' && f.parcelado ? Math.max(2, Math.min(48, Number(f.n) || 2)) : 1;
+  const base = { type: f.type, amount, date: f.date, category: f.category, desc: f.desc.trim(), store: f.type === 'despesa' ? store : '', payment: f.type === 'despesa' ? f.payment : '', sub: f.category === 'alimentacao' ? f.sub : undefined, proportional: f.type === 'receita' && f.profile !== 'casa' ? f.proportional : undefined, source: f.type === 'receita' && f.profile !== 'casa' && f.source ? f.source : undefined, by: UI.profile, receipts: f.receipts.length ? [...f.receipts] : undefined, split: f.type === 'despesa' ? cleanSplit(f.split) : undefined };
+  const n = f.type === 'despesa' && cardById(f.payment) ? Math.max(1, Math.min(48, Number(f.n) || 1)) : 1;
   createTx(f.profile, base, n);
   if (f.receipts.length) rehomeReceipts(f.receipts, f.profile);
   closeModal(); toast(n > 1 ? `${n} parcelas lançadas` : 'Lançamento salvo'); render();
@@ -127,8 +131,44 @@ function createTx(p, base, n = 1) {
       date: addMonthsToDate(base.date, k - 1),
       invoice: card ? addMonths(invoiceMonthFor(card, base.date), k - 1) : null,
       inst: n > 1 ? { k, n, group } : null,
+      split: k === 1 ? base.split : undefined,
     });
   }
+}
+/* ---------- dividir gasto com outras pessoas ---------- */
+function splitLeftText(S, total) {
+  const others = sum(S.list, s => parseMoney(String(s.amount ?? '')) || 0);
+  return `Você fica com ${money(Math.max(total - others, 0))} · os outros te devem ${money(others)}`;
+}
+function splitEditorHTML(k, S, showPaid, hint) {
+  const total = k === 'f' ? parseMoney(F.amount) : 0;
+  return `<label class="row between card soft" style="padding:14px"><span><b>Dividir com outras pessoas?</b><div class="small muted">${hint || 'Anote quem te deve parte deste gasto. Aparece no quadro “Quem me deve”.'}</div></span><span class="switch"><input type="checkbox" id="${k}-split" ${S.on ? 'checked' : ''}><i></i></span></label>
+  ${S.on ? `<div class="card soft stack split-box" style="padding:14px">
+    ${S.list.map((s, i) => `<div class="split-row"><input class="input" data-sn="${i}" placeholder="Nome da pessoa" value="${esc(s.name || '')}"><input class="input num" data-sa="${i}" inputmode="decimal" placeholder="Quanto deve" value="${s.amount ? String(s.amount).replace('.', ',') : ''}">${showPaid ? `<label class="row small" style="gap:6px;white-space:nowrap"><input type="checkbox" data-sp="${i}" ${s.paid ? 'checked' : ''}> pagou</label>` : ''}<button type="button" class="icon-btn" data-sx="${i}" title="Tirar">${ic('x', 16)}</button></div>`).join('')}
+    <div class="row wrap"><button type="button" class="btn sm line" id="${k}-sadd">+ Pessoa</button>${S.list.length ? `<button type="button" class="btn sm ghost" id="${k}-seq">Dividir igual</button>` : ''}</div>
+    <div class="small muted" id="${k}-left">${k === 'f' ? splitLeftText(S, total) : ''}</div></div>` : ''}`;
+}
+function bindSplitEditor(m, k, S, getTotal, redraw) {
+  const upd = () => { const r = m.querySelector(`#${k}-left`); if (r) r.textContent = splitLeftText(S, getTotal()); };
+  m.querySelector(`#${k}-split`)?.addEventListener('change', e => { S.on = e.target.checked; if (S.on && !S.list.length) S.list.push({ id: uid(), name: '', amount: '' }); redraw(); });
+  m.querySelector(`#${k}-sadd`)?.addEventListener('click', () => { S.list.push({ id: uid(), name: '', amount: '' }); redraw(); });
+  m.querySelector(`#${k}-seq`)?.addEventListener('click', () => { const t = getTotal(), each = round2(t / (S.list.length + 1)); S.list.forEach(s => { s.amount = each; }); redraw(); });
+  m.querySelectorAll('[data-sn]').forEach(el => el.addEventListener('input', () => { S.list[el.dataset.sn].name = el.value; }));
+  m.querySelectorAll('[data-sa]').forEach(el => el.addEventListener('input', () => { S.list[el.dataset.sa].amount = el.value; upd(); }));
+  m.querySelectorAll('[data-sp]').forEach(el => el.addEventListener('change', () => { const s = S.list[el.dataset.sp]; s.paid = el.checked; s.paidDate = el.checked ? todayISO() : undefined; }));
+  m.querySelectorAll('[data-sx]').forEach(el => el.addEventListener('click', () => { S.list.splice(Number(el.dataset.sx), 1); if (!S.list.length) S.on = false; redraw(); }));
+  upd();
+}
+function cleanSplit(S) {
+  if (!S.on) return undefined;
+  const out = S.list.map(s => ({ id: s.id || uid(), name: String(s.name || '').trim(), amount: round2(typeof s.amount === 'number' ? s.amount : parseMoney(String(s.amount || ''))), paid: !!s.paid, ...(s.paid ? { paidDate: s.paidDate || todayISO() } : {}) })).filter(s => s.name || s.amount > 0);
+  out.forEach(s => { if (!s.name) s.name = 'Sem nome'; });
+  return out.length ? out : undefined;
+}
+function setSplitPaid(tid, sid, paid) {
+  const p = UI.profile, t = getItem(p, 'tx', tid); if (!t) return;
+  put(p, 'tx', { ...t, split: (t.split || []).map(s => (s.id === sid ? { ...s, paid, paidDate: paid ? todayISO() : undefined } : s)) });
+  toast(paid ? 'Marcado como recebido' : 'Voltou para a lista'); render();
 }
 function createTransfer(p, amount, date, payment, desc) {
   const link = uid();
@@ -255,14 +295,16 @@ function parseVoice(text, profile) {
 
 /* =================== gastos fixos =================== */
 function openFixed(id, group, name) {
-  const f = id ? getItem('casa', 'fixed', id) : { group: group || 'consumo', name: name || '', amount: 0, dueDay: 10, category: FIXED_GROUPS[group || 'consumo'].cat, store: findStore(name)?.id || (group === 'financiamento' ? 'caixa' : '') };
+  const p = UI.profile, GR = fixedGroups(p), g0 = group || Object.keys(GR)[0];
+  const f = id ? getItem(p, 'fixed', id) : { group: g0, name: name || '', amount: 0, dueDay: 10, category: GR[g0].cat, store: findStore(name)?.id || (group === 'financiamento' ? 'caixa' : '') };
+  const split = (f.split || []).map(s => ({ ...s }));
   const fin = f.group === 'financiamento';
   const curN = f.financing ? monthsBetween(f.financing.first, UI.month) + 1 : 1;
   const m = openModal(`${modalHead(id ? 'Editar conta fixa' : 'Nova conta fixa')}<div class="modal-body stack">
     <div class="fields">
       <label class="field full"><span>Nome</span><input class="input" id="x-name" value="${esc(f.name)}" placeholder="Ex.: Energia elétrica"></label>
-      <label class="field"><span>Grupo</span><select class="input" id="x-group">${Object.entries(FIXED_GROUPS).map(([k, g]) => `<option value="${k}" ${f.group === k ? 'selected' : ''}>${g.name}</option>`).join('')}</select></label>
-      <label class="field"><span>Categoria</span><select class="input" id="x-cat">${EXP_CATS.casa.map(c => `<option value="${c.id}" ${f.category === c.id ? 'selected' : ''}>${c.name}</option>`).join('')}</select></label>
+      <label class="field"><span>Grupo</span><select class="input" id="x-group">${Object.entries(GR).map(([k, g]) => `<option value="${k}" ${f.group === k ? 'selected' : ''}>${g.name}</option>`).join('')}</select></label>
+      <label class="field"><span>Categoria</span><select class="input" id="x-cat">${[...expCats(p).filter(c => !c.hidden), findCat('outros')].map(c => `<option value="${c.id}" ${f.category === c.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>
       <label class="field"><span>Valor mensal (estimado)</span>${moneyField('x-amount', f.amount)}</label>
       <label class="field"><span>Dia do vencimento</span><input class="input" type="number" min="1" max="31" id="x-due" value="${f.dueDay}"></label>
       <label class="field full"><span>Logo (opcional)</span><select class="input" id="x-store"><option value="">Nenhuma</option>${STORES.map(s => `<option value="${s.id}" ${f.store === s.id ? 'selected' : ''}>${s.name}</option>`).join('')}</select></label>
@@ -270,33 +312,39 @@ function openFixed(id, group, name) {
     <div id="x-fin" class="${fin ? '' : 'hidden'} fields card soft">
       <label class="field"><span>Parcela de ${monthLabel(UI.month)}</span><input class="input" type="number" min="1" id="x-n" value="${curN}"></label>
       <label class="field"><span>Total de parcelas</span><input class="input" type="number" min="1" id="x-total" value="${f.financing?.total || 360}"></label>
-    </div></div>
+    </div>
+    <div id="x-splitwrap"></div></div>
     <div class="modal-foot">${id ? '<button class="btn danger" id="x-del" style="margin-right:auto">Excluir</button>' : ''}<button class="btn line" data-act="close">Cancelar</button><button class="btn" id="x-save">Salvar</button></div>`);
-  m.querySelector('#x-group').addEventListener('change', e => { m.querySelector('#x-fin').classList.toggle('hidden', e.target.value !== 'financiamento'); m.querySelector('#x-cat').value = FIXED_GROUPS[e.target.value].cat; });
-  m.querySelector('#x-del')?.addEventListener('click', () => confirmModal(`Excluir “${esc(f.name)}”? Os pagamentos já lançados continuam no extrato.`, 'Excluir', () => del('casa', 'fixed', id)));
+  m.querySelector('#x-group').addEventListener('change', e => { m.querySelector('#x-fin').classList.toggle('hidden', e.target.value !== 'financiamento'); m.querySelector('#x-cat').value = GR[e.target.value].cat; });
+  m.querySelector('#x-del')?.addEventListener('click', () => confirmModal(`Excluir “${esc(f.name)}”? Os pagamentos já lançados continuam no extrato.`, 'Excluir', () => del(p, 'fixed', id)));
+  const SE = { on: split.length > 0, list: split };
+  const drawSplit = () => { const w = m.querySelector('#x-splitwrap'); w.innerHTML = splitEditorHTML('x', SE, false, 'Todo mês, quem divide esta conta com você?'); bindSplitEditor(w, 'x', SE, () => parseMoney(val(m, '#x-amount')), drawSplit); };
+  drawSplit(); m.querySelector('#x-amount').addEventListener('input', () => { const r = m.querySelector('#x-left'); if (r) r.textContent = splitLeftText(SE, parseMoney(val(m, '#x-amount'))); });
   m.querySelector('#x-save').addEventListener('click', () => {
     const g = val(m, '#x-group');
-    const item = { ...f, name: val(m, '#x-name').trim() || 'Conta', group: g, category: val(m, '#x-cat'), amount: parseMoney(val(m, '#x-amount')), dueDay: Math.min(31, Math.max(1, Number(val(m, '#x-due')) || 10)), store: val(m, '#x-store') };
+    const item = { ...f, split: cleanSplit(SE), name: val(m, '#x-name').trim() || 'Conta', group: g, category: val(m, '#x-cat'), amount: parseMoney(val(m, '#x-amount')), dueDay: Math.min(31, Math.max(1, Number(val(m, '#x-due')) || 10)), store: val(m, '#x-store') };
     if (g === 'financiamento') { const n = Math.max(1, Number(val(m, '#x-n')) || 1); item.financing = { total: Math.max(n, Number(val(m, '#x-total')) || 360), first: addMonths(UI.month, -(n - 1)) }; } else delete item.financing;
     if (!id) item.start = UI.month;
-    put('casa', 'fixed', item); closeModal(); toast('Conta salva'); render();
+    if (!item.split) delete item.split;
+    put(p, 'fixed', item); closeModal(); toast('Conta salva'); render();
   });
 }
 function openFixedPay(id) {
-  const f = getItem('casa', 'fixed', id), ym = UI.month, n = fixedNumber(f, ym);
+  const p = UI.profile, f = getItem(p, 'fixed', id), ym = UI.month, n = fixedNumber(f, ym);
   const due = `${ym}-${pad(Math.min(f.dueDay, daysIn(ym)))}`;
   const m = openModal(`${modalHead(`Pagar ${esc(f.name)}`)}<div class="modal-body stack">
-    ${n ? `<div class="confirm-banner">Parcela ${n}/${f.financing.total} do financiamento</div>` : ''}
+    ${n ? `<div class="confirm-banner">Parcela ${n}/${f.financing.total} do financiamento</div>` : ''}${f.split?.length ? `<div class="confirm-banner">Dividido com ${esc(f.split.map(s => `${s.name} (${money(s.amount)})`).join(', '))}. Vai para o quadro “Quem me deve”.</div>` : ''}
     ${moneyField('y-amount', f.amount, { big: true })}
-    <div class="fields"><label class="field"><span>Forma de pagamento</span><select class="input" id="y-pay">${paymentOptions('casa').map(o => `<option value="${o.id}" ${o.id === 'pix' ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>
+    <div class="fields"><label class="field"><span>Forma de pagamento</span><select class="input" id="y-pay">${paymentOptions(p).map(o => `<option value="${o.id}" ${o.id === 'pix' ? 'selected' : ''}>${esc(o.name)}</option>`).join('')}</select></label>
     <label class="field"><span>Data do pagamento</span><input class="input" type="date" id="y-date" value="${todayISO() < due && ym === curMonth() ? todayISO() : (ym === curMonth() ? todayISO() : due)}"></label></div>
     <label class="row small muted"><input type="checkbox" id="y-upd" checked> Usar este valor como estimativa dos próximos meses</label></div>
     <div class="modal-foot"><button class="btn line" data-act="close">Cancelar</button><button class="btn" id="y-ok">Marcar como pago</button></div>`, { sm: true });
   m.querySelector('#y-ok').addEventListener('click', () => {
     const amount = parseMoney(val(m, '#y-amount')); if (!(amount > 0)) return toast('Informe o valor');
     const payment = val(m, '#y-pay'), date = val(m, '#y-date'), card = cardById(payment);
-    put('casa', 'tx', { type: 'despesa', amount, date, payment, category: f.category, desc: f.name, store: f.store, fixedId: f.id, fixedMonth: ym, invoice: card ? invoiceMonthFor(card, date) : null, inst: n ? { k: n, n: f.financing.total } : null });
-    if (m.querySelector('#y-upd').checked && amount !== f.amount) put('casa', 'fixed', { ...f, amount });
+    const split = f.split?.length ? f.split.map(s => ({ id: uid(), name: s.name, amount: f.amount ? round2(s.amount * amount / f.amount) : s.amount, paid: false })) : undefined;
+    put(p, 'tx', { type: 'despesa', amount, date, payment, category: f.category, desc: f.name, store: f.store, fixedId: f.id, fixedMonth: ym, invoice: card ? invoiceMonthFor(card, date) : null, inst: n ? { k: n, n: f.financing.total } : null, split });
+    if (m.querySelector('#y-upd').checked && amount !== f.amount) put(p, 'fixed', { ...f, amount, split: f.split?.length ? f.split.map(s => ({ ...s, amount: f.amount ? round2(s.amount * amount / f.amount) : s.amount })) : f.split });
     closeModal(); toast(`${f.name}: pago`); render();
   });
 }
@@ -465,7 +513,9 @@ const ACTIONS = {
   'fixed-new': d => openFixed(null, d.g, d.name),
   'fixed-edit': d => openFixed(d.id),
   'fixed-pay': d => openFixedPay(d.id),
-  'fixed-unpay': d => { const st = fixedStatus(getItem('casa', 'fixed', d.id), UI.month); if (st.tx) confirmModal('Desfazer este pagamento? O lançamento será excluído.', 'Desfazer', () => del('casa', 'tx', st.tx.id), false); },
+  'fixed-unpay': d => { const p = UI.profile, st = fixedStatus(getItem(p, 'fixed', d.id), UI.month, p); if (st.tx) confirmModal('Desfazer este pagamento? O lançamento será excluído.', 'Desfazer', () => del(p, 'tx', st.tx.id), false); },
+  'split-paid': d => setSplitPaid(d.t, d.s, true),
+  'split-undo': d => setSplitPaid(d.t, d.s, false),
   'card-edit': d => openCard(d.id),
   'box-edit': d => openBox(d.id, d.name),
   'box-move': d => openBoxMove(d.id, d.k),

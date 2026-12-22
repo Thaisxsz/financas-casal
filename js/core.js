@@ -54,6 +54,15 @@ const FIXED_GROUPS = {
   financiamento: { name: 'Financiamento da casa', icon: 'landmark', cat: 'moradia', suggestions: ['Financiamento'] },
   outros: { name: 'Outros fixos', icon: 'receipt', cat: 'moradia', suggestions: ['Condomínio', 'IPTU', 'Seguro residencial', 'Diarista'] },
 };
+const PERSONAL_FIXED_GROUPS = {
+  contas: { name: 'Contas e serviços', icon: 'lightbulb', cat: 'outros', suggestions: ['Celular', 'Academia', 'Plano de saúde', 'Terapia'] },
+  assinatura: { name: 'Assinaturas', icon: 'tv', cat: 'assinaturas', suggestions: ['Spotify', 'Netflix', 'iCloud', 'ChatGPT'] },
+  estudos: { name: 'Estudos e trabalho', icon: 'book-open', cat: 'cursos', suggestions: ['Curso', 'Faculdade', 'Software'] },
+  outros: { name: 'Outros fixos', icon: 'receipt', cat: 'outros', suggestions: ['Seguro do carro', 'Parcela', 'Mesada'] },
+};
+const fixedGroups = p => (p === 'casa' ? FIXED_GROUPS : PERSONAL_FIXED_GROUPS);
+/* divisão de gastos com outras pessoas: tx.split = [{id, name, amount, paid, paidDate}] */
+const splitOpen = p => all(p, 'tx').flatMap(t => (t.split || []).filter(s => !s.paid).map(s => ({ s, t })));
 const STORES = [
   { id: 'caixa', name: 'Habitação Caixa', domain: 'caixa.gov.br', color: '#005CA9', main: true, words: ['habitacao caixa', 'caixa economica', 'caixa'] },
   { id: 'amazon', name: 'Amazon', domain: 'amazon.com.br', color: '#232F3E', main: true, words: ['amazon'] },
@@ -444,8 +453,8 @@ function contributed(person, ym) {
   const card = sum(tx.filter(t => t.type === 'despesa' && t.payment === `card_${person}`), t => t.amount);
   return { transfers: round2(transfers), card: round2(card), total: round2(transfers + card) };
 }
-function fixedStatus(f, ym) {
-  const paid = all('casa', 'tx').find(t => t.fixedId === f.id && t.fixedMonth === ym);
+function fixedStatus(f, ym, p = UI.profile) {
+  const paid = all(p, 'tx').find(t => t.fixedId === f.id && t.fixedMonth === ym);
   if (paid) return { s: 'pago', tx: paid };
   const due = `${ym}-${pad(Math.min(Number(f.dueDay) || 10, daysIn(ym)))}`;
   return { s: due < todayISO() ? 'atrasado' : 'pendente', due };

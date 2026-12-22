@@ -18,7 +18,7 @@ function navItems(p) {
     ['dashboard', '' + ic('house') + '', 'Dashboard'],
     ['graficos', '' + ic('chart-pie') + '', 'Gráficos'],
     ['transacoes', '' + ic('receipt') + '', 'Transações'],
-    p === 'casa' && ['fixos', '' + ic('calendar') + '', 'Gastos Fixos'],
+    ['fixos', '' + ic('calendar') + '', 'Gastos Fixos'],
     p === 'casa' && ['casamento', '' + ic('rings') + '', 'Casamento'],
     ['cartoes', '' + ic('credit-card') + '', 'Cartões'],
     ['caixinhas', '' + ic('piggy-bank') + '', 'Caixinhas'],
@@ -167,7 +167,7 @@ function txRow(t) {
   return `<div class="tx" data-act="edit-tx" data-id="${t.id}" data-p="${t._p || UI.profile}">
     ${logoHTML(t)}
     <div class="grow"><div class="ellipsis" style="font-weight:600">${esc(title)}</div>
-      <div class="meta"><span>${dateBR(t.date)}</span><span style="color:${c.color}">· ${esc(c.name)}</span>${t.payment ? `<span>· ${esc(paymentLabel(t.payment))}</span>` : ''}${t.inst ? `<span class="pill pend" style="padding:1px 7px">${t.inst.k}/${t.inst.n}</span>` : ''}${t.type === 'receita' && t.proportional === false && UI.profile !== 'casa' ? '<span>· fora da divisão</span>' : ''}${t.from ? `<span>· de ${PROFILES[t.from].name}</span>` : ''}${t.receipts?.length ? `<span title="Tem comprovante" style="display:inline-flex">${ic('paperclip', 13)}</span>` : ''}</div></div>
+      <div class="meta"><span>${dateBR(t.date)}</span><span style="color:${c.color}">· ${esc(c.name)}</span>${t.payment ? `<span>· ${esc(paymentLabel(t.payment))}</span>` : ''}${t.inst ? `<span class="pill pend" style="padding:1px 7px">${t.inst.k}/${t.inst.n}</span>` : ''}${t.type === 'receita' && t.proportional === false && UI.profile !== 'casa' ? '<span>· fora da divisão</span>' : ''}${t.from ? `<span>· de ${PROFILES[t.from].name}</span>` : ''}${t.split?.length ? `<span>· dividido com ${esc(t.split.map(s => s.name).join(', '))}</span>` : ''}${t.receipts?.length ? `<span title="Tem comprovante" style="display:inline-flex">${ic('paperclip', 13)}</span>` : ''}</div></div>
     <div class="amt num ${isInc ? 'pos' : ''}">${isInc ? '+' : '−'} ${money(t.amount)}</div></div>`;
 }
 function txList(txs, { group = true, empty = 'Nenhum lançamento neste mês.' } = {}) {
@@ -189,7 +189,7 @@ const VIEWS = {
     const maxCat = Math.max(...cats.map(c => c.value), 1);
     const sc = [
       ['cartoes', '' + ic('credit-card') + '', 'Cartões de Crédito'],
-      p === 'casa' && ['fixos', '' + ic('calendar') + '', 'Gastos Fixos', true],
+      ['fixos', '' + ic('calendar') + '', 'Gastos Fixos', p === 'casa'],
       p === 'casa' && ['casamento', '' + ic('rings') + '', 'Casamento'],
       ['graficos', '' + ic('chart-column') + '', 'Despesas por Categoria'],
       ['caixinhas', '' + ic('piggy-bank') + '', 'Caixinhas'],
@@ -208,6 +208,7 @@ const VIEWS = {
     </div>
     <div class="section"><div class="shortcuts">${sc.map(([v, ic, l, f]) => `<button class="shortcut ${f ? 'featured' : ''}" data-act="nav" data-v="${v}"><span class="ic">${ic}</span><b>${l}</b></button>`).join('')}</div></div>
     ${p === 'casa' ? casaDashExtras(ym) : personalDashExtras(p, ym)}
+    ${splitBoard(p)}
     <div class="grid g2 section">
       <div class="card"><div class="card-title"><h3>Gastos por categoria</h3><button class="btn sm ghost" data-act="nav" data-v="graficos">Ver gráficos</button></div>
         ${cats.length ? `<div class="stack">${cats.slice(0, 6).map(c => `<div><div class="row between small"><span class="row">${catIc(c)}<b>${esc(c.name)}</b></span><b class="num">${money(c.value)}</b></div><div class="bar" style="margin-top:8px"><i style="width:${c.value / maxCat * 100}%;background:${c.color}"></i></div></div>`).join('')}</div>` : '<div class="empty"><div class="e-ic">' + ic('chart-pie') + '</div>Sem despesas neste mês ainda.</div>'}
@@ -255,15 +256,15 @@ const VIEWS = {
       ${barChart(months, [{ name: 'Receitas', color: '#3DB46D', values: inc }, { name: 'Despesas', color: '#E8505B', values: exp }])}</div>`;
   },
 
-  fixos() {
-    const ym = UI.month;
-    const fixed = all('casa', 'fixed').filter(f => fixedActiveIn(f, ym));
+  fixos(p) {
+    const ym = UI.month, G0 = fixedGroups(p);
+    const fixed = all(p, 'fixed').filter(f => fixedActiveIn(f, ym));
     const st = fixed.map(f => ({ f, ...fixedStatus(f, ym) }));
     const paid = sum(st.filter(s => s.s === 'pago'), s => s.tx.amount), total = sum(fixed, f => f.amount);
-    const food = monthTx('casa', ym).filter(t => t.type === 'despesa' && t.category === 'alimentacao');
+    const food = p !== 'casa' ? [] : monthTx('casa', ym).filter(t => t.type === 'despesa' && t.category === 'alimentacao');
     const foodBy = FOOD_SUBS.map(s => ({ s, v: sum(food.filter(t => (t.sub || 'Supermercado') === s), t => t.amount) }));
-    const groups = Object.entries(FIXED_GROUPS).map(([g, G]) => {
-      const rows = st.filter(x => x.f.group === g);
+    const groups = Object.entries(G0).map(([g, G]) => {
+      const rows = st.filter(x => (G0[x.f.group] ? x.f.group : 'outros') === g);
       return `<div class="card"><div class="card-title"><h3 class="row" style="gap:8px">${ic(G.icon, 19)} ${G.name}</h3><button class="btn sm ghost" data-act="fixed-new" data-g="${g}">+ Adicionar</button></div>
         ${rows.length ? rows.map(fixedRow).join('') : `<div class="small muted" style="padding:6px 0 4px">Sugestões: ${G.suggestions.map(s => `<button class="chip" style="margin:3px" data-act="fixed-new" data-g="${g}" data-name="${s}">+ ${s}</button>`).join('')}</div>`}</div>`;
     }).join('');
@@ -274,8 +275,9 @@ const VIEWS = {
       <div class="card stat"><div class="label"><span class="dot-ic">${ic('check')}</span>Pago</div><div class="val num pos">${money(paid)}</div><div class="sub">${st.filter(s => s.s === 'atrasado').length ? `<span class="pill late">${st.filter(s => s.s === 'atrasado').length} atrasada(s)</span>` : 'Nenhuma em atraso'}</div></div>
       <div class="card stat"><div class="label"><span class="dot-ic">${ic('hourglass')}</span>Pendente</div><div class="val num" style="color:#a87412">${money(sum(st.filter(s => s.s !== 'pago'), s => s.f.amount))}</div><div class="sub">até o fim do mês</div></div>
     </div>
-    <div class="card soft section"><div class="card-title"><h3>${ic('shopping-cart')} Alimentação da casa em ${MONTHS[Number(ym.slice(5)) - 1]}</h3><b class="num" style="font-size:1.3rem">${money(sum(food, t => t.amount))}</b></div>
-      <div class="grid auto" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${foodBy.map(f => `<div class="card" style="padding:14px;box-shadow:none"><div class="small muted">${f.s}</div><b class="num">${money(f.v)}</b></div>`).join('')}</div></div>
+    ${splitBoard(p)}
+    ${p !== 'casa' ? '' : `<div class="card soft section"><div class="card-title"><h3>${ic('shopping-cart')} Alimentação da casa em ${MONTHS[Number(ym.slice(5)) - 1]}</h3><b class="num" style="font-size:1.3rem">${money(sum(food, t => t.amount))}</b></div>
+      <div class="grid auto" style="grid-template-columns:repeat(auto-fill,minmax(130px,1fr))">${foodBy.map(f => `<div class="card" style="padding:14px;box-shadow:none"><div class="small muted">${f.s}</div><b class="num">${money(f.v)}</b></div>`).join('')}</div></div>`}
     <div class="grid g2 section">${groups}</div>`;
   },
 
@@ -399,12 +401,23 @@ function personalDashExtras(p, ym) {
   return `<div class="card soft section"><div class="row between wrap"><div><h3>${ic('handshake')} Repasse para Nossa Casa</h3><div class="small muted" style="margin-top:4px">Sua fatia: ${pct(sp.share[p] * 100)} · valor do mês: <b>${money(sp.owe[p])}</b></div></div>
     ${done ? '<span class="pill ok">' + ic('check') + ' Acerto concluído</span>' : '<button class="btn" data-act="nav" data-v="ganhos">Ver e confirmar</button>'}</div></div>`;
 }
+function splitBoard(p) {
+  const open = splitOpen(p);
+  const recent = all(p, 'tx').flatMap(t => (t.split || []).filter(s => s.paid && s.paidDate && s.paidDate.slice(0, 7) === UI.month).map(s => ({ s, t })));
+  if (!open.length && !recent.length) return '';
+  const by = {};
+  open.forEach(x => { const k = x.s.name.trim().toUpperCase() || 'SEM NOME'; (by[k] = by[k] || []).push(x); });
+  return `<div class="card section"><div class="card-title"><h3>${ic('handshake')} Quem me deve</h3><b class="num" style="color:#B7791F">${money(sum(open, x => x.s.amount))}</b></div>
+    ${Object.entries(by).sort((a, b) => a[0].localeCompare(b[0])).map(([name, xs]) => `<div class="owe-grp"><div class="row between"><b>${esc(xs[0].s.name)}</b><b class="num" style="color:#B7791F">${money(sum(xs, x => x.s.amount))}</b></div>
+      ${xs.sort((a, b) => a.t.date.localeCompare(b.t.date)).map(x => `<div class="owe-row"><span class="small muted">${dateBR(x.t.date)}</span><span class="grow ellipsis small">${esc(x.t.desc || findCat(x.t.category).name)}</span><span class="num small">${money(x.s.amount)}</span><button class="btn sm" data-act="split-paid" data-t="${x.t.id}" data-s="${x.s.id}">Recebi</button></div>`).join('')}</div>`).join('') || '<div class="small muted">Ninguém te deve nada agora.</div>'}
+    ${recent.length ? `<div class="small muted" style="margin-top:10px">Recebido em ${MONTHS[Number(UI.month.slice(5)) - 1]}: <b class="num" style="color:var(--ok)">${money(sum(recent, x => x.s.amount))}</b> · ${recent.map(x => `${esc(x.s.name)} <button class="link-btn" data-act="split-undo" data-t="${x.t.id}" data-s="${x.s.id}">desfazer</button>`).join(' · ')}</div>` : ''}</div>`;
+}
 function fixedRow(x) {
   const { f } = x, ym = UI.month, n = fixedNumber(f, ym);
   const pill = x.s === 'pago' ? '<span class="pill ok">Pago</span>' : x.s === 'atrasado' ? '<span class="pill late">Atrasado</span>' : '<span class="pill pend">Pendente</span>';
   return `<div class="row" style="padding:10px 0;border-bottom:1px solid var(--line)">
     ${logoHTML({ store: f.store, desc: f.name, category: f.category }, 'sm')}
-    <div class="grow" data-act="fixed-edit" data-id="${f.id}" style="cursor:pointer"><b>${esc(f.name)}</b><div class="small muted">vence dia ${f.dueDay}${n ? ` · Parcela ${n}/${f.financing.total}` : ''}</div></div>
+    <div class="grow" data-act="fixed-edit" data-id="${f.id}" style="cursor:pointer"><b>${esc(f.name)}</b><div class="small muted">vence dia ${f.dueDay}${n ? ` · Parcela ${n}/${f.financing.total}` : ''}${f.split?.length ? ` · dividido com ${esc(f.split.map(s => s.name).join(', '))}` : ''}</div></div>
     <div style="text-align:right"><b class="num">${money(x.s === 'pago' ? x.tx.amount : f.amount)}</b><div>${pill}</div></div>
     ${x.s === 'pago' ? `<button class="icon-btn" title="Desfazer pagamento" data-act="fixed-unpay" data-id="${f.id}">${ic('undo-2')}</button>` : `<button class="btn sm" data-act="fixed-pay" data-id="${f.id}">Pagar</button>`}</div>`;
 }
