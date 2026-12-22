@@ -488,6 +488,16 @@ function openWedding(id) {
     closeModal(); render();
   });
 }
+/* atalho do botão Novo: pagamento a um fornecedor existente ou fornecedor novo */
+function openWeddingQuick() {
+  const items = all('casa', 'wedding').sort((a, b) => wName(a).localeCompare(wName(b)));
+  if (!items.length) return openWedding();
+  const m = openModal(`${modalHead('Novo gasto do casamento')}<div class="modal-body stack">
+    <label class="field"><span>Fornecedor</span><select class="input" id="wq0">${items.map(w => `<option value="${w.id}">${esc(wName(w))}${w.what && w.supplier ? ` · ${esc(w.what)}` : ''}</option>`).join('')}<option value="">+ Novo fornecedor</option></select></label>
+    <p class="small muted">Escolha o fornecedor para lançar um pagamento (à vista ou parcelado no cartão), ou cadastre um fornecedor novo.</p></div>
+    <div class="modal-foot"><button class="btn line" data-act="close">Cancelar</button><button class="btn" id="wq0-ok">Continuar</button></div>`, { sm: true });
+  m.querySelector('#wq0-ok').addEventListener('click', () => { const id = val(m, '#wq0'); id ? openWeddingPay(id) : openWedding(); });
+}
 function openWeddingPay(id) {
   const w = getItem('casa', 'wedding', id), sp = weddingSplit(w), gift = isGift(w);
   const due = x => Math.max(round2(x === 'presente' ? sp.leftGift - sp.schedGift : sp.leftUs - sp.schedUs), 0);
@@ -718,6 +728,8 @@ function openNewStore(onDone, existing) {
 }
 
 Object.assign(ACTIONS, {
+  'fab-freela': () => { UI.fab = false; render(); openFreelaEntry(UI.profile); },
+  'fab-wed': () => { UI.fab = false; render(); openWeddingQuick(); },
   'inv-import': d => openInvoiceImport(d.id),
   'freela-new': () => { UI.view = 'freela'; render(); },
   'freela-edit': d => openFreela(UI.profile, d.id),

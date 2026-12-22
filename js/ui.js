@@ -66,7 +66,7 @@ function render() {
       : `<button class="${UI.view === v && !UI.fab ? 'active' : ''}" data-act="nav" data-v="${v}"><span class="ic">${ic(icn)}</span>${l}</button>`).join('')}
   </nav>
   <button class="fab" data-act="fab" aria-label="Novo lançamento">${UI.fab ? '×' : '+'}</button>
-  ${UI.fab ? `<div class="fab-menu"><button data-act="new-tx">${ic('pen-line')} Novo gasto</button><button data-act="new-tx" data-type="receita">${ic('coins')} Nova receita</button>${p !== 'casa' ? '<button data-act="new-tx" data-type="transferencia">' + ic('house-heart') + ' Transferir para a Casa</button>' : ''}</div>` : ''}`;
+  ${UI.fab ? `<div class="fab-menu"><button data-act="new-tx">${ic('pen-line')} Novo gasto</button><button data-act="new-tx" data-type="receita">${ic('coins')} Nova receita</button>${p !== 'casa' ? '<button data-act="new-tx" data-type="transferencia">' + ic('house-heart') + ' Transferir para a Casa</button>' : ''}${p === 'thais' ? `<button data-act="fab-freela">${ic('laptop')} Novo freelancer</button>` : ''}${p === 'casa' ? `<button data-act="fab-wed">${ic('rings')} Novo gasto casamento</button>` : ''}</div>` : ''}`;
   Sync.setStatus(Sync.status);
 }
 
