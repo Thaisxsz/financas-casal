@@ -367,3 +367,24 @@ table.simple td { padding: 10px 6px; border-bottom: 1px solid var(--line); }
 .rc-add { height: 56px; padding: 0 14px; border-radius: 12px; border: 1px dashed var(--line); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; color: var(--ink-2); font-size: .85rem; font-weight: 600; background: #fff; }
 .rc-list.sm .rc-thumb { width: 36px; height: 36px; border-radius: 8px; }
 .rc-list.sm .rc-add { height: 36px; padding: 0 10px; border-radius: 8px; font-size: .78rem; }
+.pay-row { display: grid; grid-template-columns: 1.2fr 1fr 1fr .7fr 28px; gap: 8px; align-items: center; font-size: .86rem; }
+.pay-row.head { font-size: .7rem; font-weight: 650; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.w-pay { padding: 8px 0; border-bottom: 1px solid var(--line); }
+/* freelancer */
+.seg.dark { background: #fbe9f3; border-color: #f3c6dc; }
+.seg.dark button { color: #9d2f63; font-weight: 650; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.seg.dark button.active { background: #b8336f; color: #fff; }
+.fe-row { display: grid; grid-template-columns: 1fr .9fr 1fr 1fr 1fr; gap: 8px; padding: 9px 4px; border-bottom: 1px solid var(--line); font-size: .88rem; align-items: center; }
+.fe-row:not(.head):not(.foot) { cursor: pointer; }
+.fe-row:not(.head):not(.foot):hover { background: var(--bg-soft); }
+.fe-row.head { font-size: .7rem; font-weight: 650; color: var(--ink-3); text-transform: uppercase; letter-spacing: .04em; }
+.fe-row.foot { font-weight: 650; border-bottom: 0; }
+.tiny-lbl { font-size: .68rem; font-weight: 650; color: var(--ink-3); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 2px; }
+.mini-stat { background: var(--bg-soft); border-radius: 12px; padding: 10px 12px; }
+.card .label .wl { display: flex; flex-direction: column; line-height: 1.15; }
+.card .label .wl b { font-size: .74rem; letter-spacing: .06em; text-transform: uppercase; }
+.card .label .wl span { font-size: .82rem; opacity: .85; }
+@media (max-width: 520px) { .fe-row { font-size: .76rem; gap: 4px; } }
+/* Rômulo: gastos em azul escuro */
+body[data-theme="romulo"] .neg { color: #1E3A8A; }
+body[data-theme="romulo"] .tx .amt:not(.pos) { color: #1E3A8A; }
